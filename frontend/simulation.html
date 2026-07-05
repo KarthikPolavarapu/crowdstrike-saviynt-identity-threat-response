@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipeline Simulation — CrowdStrike + Saviynt Integration</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ── Theme tokens ── */
+:root, [data-theme="light"] {
+  --bg: #f8fafc;
+  --header-bg: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  --card: #ffffff;
+  --card-hover: #f1f5f9;
+  --border: #e2e6ea;
+  --border-light: #eef0f3;
+  --text: #1a1d21;
+  --text-secondary: #5e6670;
+  --text-muted: #8b939e;
+  --accent: #4f6ef7;
+  --accent-light: #eef1fe;
+  --accent-dark: #3b57d9;
+  --success-light: #ecfdf5;
+  --warning-light: #fffbeb;
+  --danger-light: #fef2f2;
+  --input-bg: #fff;
+  --code-bg: #f8f9fa;
+  --svg-bg: #ffffff;
+}
+[data-theme="dark"] {
+  --bg: #0f172a;
+  --header-bg: linear-gradient(135deg, #0b1120 0%, #060a14 100%);
+  --card: #1e293b;
+  --card-hover: #253347;
+  --border: #334155;
+  --border-light: #2a3a4e;
+  --text: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent: #6384ff;
+  --accent-light: #1e2a4a;
+  --accent-dark: #4f6ef7;
+  --success-light: #0d2e23;
+  --warning-light: #2e2308;
+  --danger-light: #2e1215;
+  --input-bg: #1e293b;
+  --code-bg: #162032;
+  --svg-bg: #1e293b;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg);
+  min-height: 100vh;
+  font-family: 'Inter', -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background 0.3s, color 0.3s;
+  color: var(--text);
+}
+/* Theme toggle */
+.theme-toggle {
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 20px; padding: 5px 12px; cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.7);
+  transition: all 0.2s; font-family: inherit;
+}
+.theme-toggle:hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+/* ── HEADER ─────────────────────────────────────────────────────── */
+header {
+  background: var(--header-bg);
+  padding: 14px 28px; display: flex; align-items: center; gap: 16px;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.15);
+}
+header h1 { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }
+header .divider { width: 1px; height: 24px; background: rgba(255,255,255,0.15); }
+header .subtitle { color: rgba(255,255,255,0.6); font-size: 12px; font-weight: 500; }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.nav-link {
+  color: rgba(255,255,255,0.6); font-size: 12px; font-weight: 500;
+  text-decoration: none; padding: 5px 12px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.1); transition: all 0.15s;
+}
+.nav-link:hover { color: #fff; background: rgba(255,255,255,0.08); }
+.saviynt-badge {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.7);
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #8b939e; flex-shrink: 0; }
+.status-dot.connected { background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.5); }
+
+/* ── CONTROLS ───────────────────────────────────────────────────── */
+.controls {
+  max-width: 1400px; margin: 0 auto; padding: 16px 24px 8px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.scenario-select {
+  padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--border);
+  background: var(--input-bg); font-family: 'Inter', sans-serif; font-size: 13px;
+  color: var(--text); cursor: pointer; min-width: 280px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+.scenario-select:focus { outline: none; border-color: #4f6ef7; box-shadow: 0 0 0 3px rgba(79,110,247,0.12); }
+.btn-run {
+  background: linear-gradient(135deg, #4f6ef7, #3b57d9);
+  color: #fff; border: none; padding: 9px 24px; border-radius: 8px;
+  font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 8px rgba(79,110,247,0.3);
+}
+.btn-run:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(79,110,247,0.4); }
+.btn-run:disabled { background: #c5cdd6; box-shadow: none; cursor: not-allowed; }
+.run-status { font-size: 12px; font-weight: 500; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+.run-status.done { color: #10b981; font-weight: 600; }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── DIAGRAM ──────────────────────────────────────────────── */
+.diagram-wrap { max-width: 1400px; margin: 0 auto; padding: 8px 24px 0; }
+.diagram-box {
+  background: var(--svg-bg); border: 1.5px solid var(--border); border-radius: 16px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.06); overflow: hidden;
+}
+.diagram-box svg { display: block; width: 100%; height: auto; }
+
+@keyframes flowRight { to { stroke-dashoffset: -20; } }
+@keyframes flowLeft  { to { stroke-dashoffset: 20; } }
+.flow-fwd { stroke-dasharray: 8 5; animation: flowRight 0.5s linear infinite; }
+.flow-ret { stroke-dasharray: 8 5; animation: flowLeft 0.5s linear infinite; }
+
+/* ── foreignObject content ────────────────────────────────── */
+.fo-wrap {
+  font-family: 'Inter', -apple-system, sans-serif;
+  font-size: 10px; color: var(--text-secondary); line-height: 1.5;
+  padding: 2px 4px; overflow: hidden; height: 100%;
+  opacity: 0; transition: opacity 0.5s;
+}
+.fo-wrap.visible { opacity: 1; }
+.fo-wrap.processing {
+  opacity: 1; display: flex; align-items: center; gap: 8px;
+  justify-content: center; padding-top: 14px;
+}
+.fo-row { display: flex; gap: 6px; margin-bottom: 2px; align-items: baseline; }
+.fo-lbl { color: var(--text-muted); font-size: 8.5px; font-weight: 600; min-width: 58px; text-transform: uppercase; letter-spacing: 0.3px; flex-shrink: 0; }
+.fo-val { color: var(--text); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fo-bold { font-weight: 700; }
+.fo-dim { color: var(--text-muted); font-size: 9px; }
+.fo-badge {
+  display: inline-block; padding: 1px 6px; border-radius: 4px;
+  font-size: 8.5px; font-weight: 700; letter-spacing: 0.3px;
+}
+.fo-banner {
+  padding: 3px 8px; border-radius: 5px; font-size: 9px; font-weight: 600;
+  margin-bottom: 4px; display: flex; align-items: center; gap: 4px;
+}
+.fo-match { background: var(--success-light, #ecfdf5); color: #065f46; border: 1px solid rgba(16,185,129,0.3); }
+.fo-nomatch { background: var(--danger-light, #fef2f2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+.fo-dry { background: var(--warning-light, #fffbeb); color: #fbbf24; border: 1px solid rgba(251,191,36,0.3); }
+.fo-counts {
+  display: flex; gap: 8px; margin: 4px 0;
+}
+.fo-count {
+  background: var(--code-bg); border: 1px solid var(--border-light); border-radius: 6px;
+  padding: 3px 8px; font-size: 12px; font-weight: 800; color: var(--text);
+  text-align: center; flex: 1;
+}
+.fo-count small { display: block; font-size: 7.5px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; }
+.fo-score-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 2px;
+}
+.fo-score { font-size: 26px; font-weight: 900; letter-spacing: -1px; line-height: 1; }
+.fo-tier {
+  font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 6px;
+  display: inline-block;
+}
+.fo-actions { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.fo-action-tag {
+  font-size: 8.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px;
+  background: var(--accent-light); color: var(--accent);
+}
+
+/* ── DETAIL OVERLAY (click to expand below diagram) ───────── */
+.detail-hint {
+  max-width: 1400px; margin: 0 auto; padding: 8px 24px 0;
+  font-size: 11px; color: var(--text-muted); text-align: center; font-weight: 500;
+  display: none;
+}
+.detail-overlay {
+  max-width: 1400px; margin: 0 auto; padding: 12px 24px 40px;
+  display: none;
+}
+.detail-card {
+  background: var(--card); border: 2px solid var(--border); border-radius: 14px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.06); overflow: hidden;
+  animation: stepIn 0.4s ease;
+}
+@keyframes stepIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.detail-card-hdr {
+  display: flex; align-items: center; gap: 12px; padding: 14px 20px;
+  border-bottom: 1px solid var(--border-light); background: var(--card-hover);
+}
+.dc-num {
+  width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center;
+  justify-content: center; font-size: 13px; font-weight: 800; color: #fff;
+}
+.dc-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.dc-close {
+  margin-left: auto; width: 28px; height: 28px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--card); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: var(--text-muted); transition: all 0.15s;
+}
+.dc-close:hover { background: var(--danger-light); color: #ef4444; border-color: rgba(239,68,68,0.3); }
+.detail-card-body { padding: 18px 20px; font-size: 13px; line-height: 1.6; color: var(--text); }
+
+/* ── Content styles (for detail overlay) ──────────────────── */
+.d-grid { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; margin-bottom: 12px; }
+.d-label { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.d-value { font-size: 13px; color: var(--text); }
+.code-block { background: var(--code-bg); border: 1px solid var(--border-light); border-radius: 8px; padding: 12px 14px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6; overflow-x: auto; white-space: pre-wrap; max-height: 240px; overflow-y: auto; color: var(--text-secondary); }
+.s-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin: 14px 0 6px; }
+.s-label:first-child { margin-top: 0; }
+.desc-block { font-size: 12px; color: var(--text-secondary); line-height: 1.6; padding: 10px 14px; background: var(--code-bg); border-radius: 8px; border-left: 3px solid var(--accent); }
+.sev-critical { color: #ef4444; font-weight: 700; }
+.sev-high { color: #f97316; font-weight: 700; }
+.sev-medium { color: #d97706; font-weight: 600; }
+.sev-low { color: #5e6670; font-weight: 600; }
+.sev-informational { color: var(--text-muted); }
+.corr-banner { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; font-size: 13px; }
+.corr-banner.matched { background: var(--success-light); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+.corr-banner.unmatched { background: var(--danger-light); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+.corr-paths { list-style: none; }
+.corr-path { display: flex; align-items: center; gap: 10px; padding: 7px 12px; margin-bottom: 3px; border-radius: 6px; font-size: 13px; }
+.corr-path.hit { background: var(--success-light); border: 1px solid rgba(16,185,129,0.3); font-weight: 600; }
+.corr-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.corr-dot.g { background: #10b981; } .corr-dot.n { background: #d1d5db; }
+.corr-match-tag { margin-left: auto; font-size: 9px; font-weight: 700; text-transform: uppercase; color: #34d399; background: var(--success-light); padding: 2px 8px; border-radius: 4px; }
+.e-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.e-stat { background: var(--code-bg); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; text-align: center; }
+.e-stat .e-num { font-size: 22px; font-weight: 800; color: var(--text); letter-spacing: -1px; }
+.e-stat .e-lbl { font-size: 9px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+.risk-tag { display: inline-flex; align-items: center; gap: 5px; background: var(--danger-light); color: #f87171; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px; margin: 2px 4px 2px 0; border: 1px solid rgba(239,68,68,0.3); }
+.score-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.score-ring { width: 70px; height: 70px; position: relative; flex-shrink: 0; }
+.score-ring svg { width: 70px; height: 70px; transform: rotate(-90deg); }
+.score-ring .rbg { fill: none; stroke: var(--border-light); stroke-width: 6; }
+.score-ring .rfill { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1); }
+.score-ring .stxt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.score-ring .snum { font-size: 20px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+.score-ring .slbl { font-size: 8px; font-weight: 600; color: var(--text-muted); margin-top: 2px; }
+.score-comp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.sc-cell { background: var(--code-bg); border: 1px solid var(--border-light); border-radius: 8px; padding: 7px 9px; }
+.sc-cell .sc-lbl { font-size: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-muted); margin-bottom: 3px; }
+.sc-cell .sc-bar { height: 3px; background: var(--border-light); border-radius: 2px; overflow: hidden; margin-bottom: 3px; }
+.sc-cell .sc-bar-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.8s ease; }
+.sc-cell .sc-val { font-size: 14px; font-weight: 700; color: var(--text); }
+.sc-cell .sc-max { font-size: 10px; color: var(--text-muted); }
+.rule-card { border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; border: 1px solid; }
+.rule-card .rh { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.rule-card .rid { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; color: #fff; }
+.rule-card .rn { font-size: 13px; font-weight: 700; }
+.rule-card .rc { font-size: 11px; font-family: monospace; color: var(--text-secondary); margin-bottom: 6px; padding: 4px 8px; background: var(--code-bg); border-radius: 4px; }
+.rule-card .ra { font-size: 12px; color: var(--text); line-height: 1.5; }
+.gr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.gr-item { display: flex; align-items: flex-start; gap: 6px; padding: 5px 8px; border-radius: 6px; background: var(--code-bg); border: 1px solid var(--border-light); font-size: 11px; }
+.gr-item.passed { border-left: 3px solid #10b981; }
+.gr-item.blocked { border-left: 3px solid #ef4444; background: var(--danger-light, #fef2f2); }
+.gr-item .g-n { font-weight: 600; color: var(--text); font-size: 10px; }
+.gr-item .g-dt { color: var(--text-muted); font-size: 10px; margin-top: 1px; }
+.dryrun-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--warning-light); border: 1px solid rgba(251,191,36,0.3); color: #fbbf24; font-size: 12px; font-weight: 600; margin-bottom: 12px; }
+.action-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+.action-card .ah { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.action-card .at { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; }
+.action-card .ad { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.action-card .ae { font-family: monospace; font-size: 11px; color: var(--accent); background: var(--accent-light); padding: 4px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px; }
+.toggle-d { font-size: 11px; font-weight: 500; color: var(--accent); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; }
+.toggle-d:hover { color: var(--accent-dark); }
+/* ── Footer ── */
+.site-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 28px; margin-top: 16px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+.footer-logo { height: 32px; border-radius: 4px; opacity: 0.8; transition: opacity 0.2s; }
+.footer-logo:hover { opacity: 1; }
+.footer-text { font-size: 11px; color: var(--text-muted); font-weight: 500; text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>CrowdStrike + Saviynt Integration</h1>
+  <div class="divider"></div>
+  <span class="subtitle">Pipeline Simulation</span>
+  <div class="header-right">
+    <a href="/soc" class="nav-link">SOC Console</a>
+    <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">
+      <span id="theme-icon">&#9790;</span> <span id="theme-label">Dark</span>
+    </button>
+  </div>
+</header>
+
+<!-- Controls -->
+<div class="controls">
+  <select class="scenario-select" id="scenario-select"><option value="">-- Pick a scenario --</option></select>
+  <button class="btn-run" id="btn-run" disabled onclick="simulate()"><span id="btn-label">Simulate Pipeline</span></button>
+  <span class="run-status" id="run-status"></span>
+</div>
+
+<!-- Full-width SVG Diagram with data inside cards -->
+<div class="diagram-wrap">
+<div class="diagram-box">
+<svg id="pipeline-svg" viewBox="-130 0 1520 950" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <linearGradient id="g-orange" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#dc2626"/></linearGradient>
+  <linearGradient id="g-blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient>
+  <linearGradient id="g-green" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22c55e"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient>
+  <linearGradient id="g-purple" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#ec4899"/></linearGradient>
+  <linearGradient id="g-cyan" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+  <linearGradient id="g-teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#14b8a6"/><stop offset="100%" stop-color="#22c55e"/></linearGradient>
+  <linearGradient id="g-amber" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#f97316"/></linearGradient>
+  <linearGradient id="g-red" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#f97316"/></linearGradient>
+  <linearGradient id="zone-cs-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.06"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0.02"/></linearGradient>
+  <linearGradient id="zone-il-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22c55e" stop-opacity="0.04"/><stop offset="100%" stop-color="#22c55e" stop-opacity="0.01"/></linearGradient>
+  <linearGradient id="zone-sa-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity="0.06"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02"/></linearGradient>
+  <linearGradient id="card-bg-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="100%" stop-color="#f8f9fb" stop-opacity="0.98"/></linearGradient>
+  <marker id="a-o" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#f59e0b"/></marker>
+  <marker id="a-g" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#22c55e"/></marker>
+  <marker id="a-p" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#a855f7"/></marker>
+  <marker id="a-c" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#06b6d4"/></marker>
+  <marker id="a-t" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#14b8a6"/></marker>
+  <marker id="a-am" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#f59e0b"/></marker>
+  <marker id="a-r" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#ef4444"/></marker>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="card-shadow-l" x="-3%" y="-3%" width="106%" height="112%"><feDropShadow dx="0" dy="2" stdDeviation="6" flood-color="#000" flood-opacity="0.08"/></filter>
+</defs>
+
+<!-- TITLE -->
+<text x="630" y="38" text-anchor="middle" fill="#1a1d21" font-size="22" font-weight="800" font-family="Inter" letter-spacing="-0.5">Bi-Directional Integration Pipeline</text>
+<text x="630" y="58" text-anchor="middle" fill="#8b939e" font-size="11" font-weight="500" font-family="Inter" letter-spacing="2.5">CROWDSTRIKE IDP  ·  INTEGRATION LAYER  ·  SAVIYNT</text>
+
+<!-- ═══ CROWDSTRIKE ZONE ═══ -->
+<g id="zone-cs">
+  <rect x="30" y="80" width="230" height="530" rx="18" fill="url(#zone-cs-l)" stroke="rgba(245,158,11,0.2)" stroke-width="1.5"/>
+  <text x="145" y="110" text-anchor="middle" fill="#d97706" font-size="15" font-weight="800" font-family="Inter">CrowdStrike IDP</text>
+  <text x="145" y="126" text-anchor="middle" fill="#8b939e" font-size="9" font-weight="500" font-family="Inter">Threat Detection Platform</text>
+  <g transform="translate(100, 140)">
+    <circle cx="45" cy="40" r="36" fill="rgba(245,158,11,0.06)" stroke="rgba(245,158,11,0.15)" stroke-width="1"/>
+    <path d="M45,12 L68,22 L68,42 C68,60 45,70 45,70 C45,70 22,60 22,42 L22,22 Z" fill="url(#g-orange)" opacity="0.12" stroke="url(#g-orange)" stroke-width="1.5"/>
+    <path d="M36,42 L42,48 L56,34" fill="none" stroke="#d97706" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(48, 246)"><rect width="180" height="46" rx="10" fill="#fff" stroke="rgba(245,158,11,0.15)" stroke-width="1" filter="url(#card-shadow-l)"/><rect x="0" y="0" width="4" height="46" rx="2" fill="url(#g-orange)"/><text x="20" y="19" fill="#1a1d21" font-size="10.5" font-weight="700" font-family="Inter">Alerts v2 API</text><text x="20" y="33" fill="#8b939e" font-size="8" font-family="Inter">Severity, technique, timestamps</text></g>
+  <g transform="translate(48, 302)"><rect width="180" height="46" rx="10" fill="#fff" stroke="rgba(245,158,11,0.15)" stroke-width="1" filter="url(#card-shadow-l)"/><rect x="0" y="0" width="4" height="46" rx="2" fill="url(#g-orange)"/><text x="20" y="19" fill="#1a1d21" font-size="10.5" font-weight="700" font-family="Inter">Incidents API</text><text x="20" y="33" fill="#8b939e" font-size="8" font-family="Inter">Grouped attack timelines</text></g>
+  <g transform="translate(48, 358)"><rect width="180" height="46" rx="10" fill="#fff" stroke="rgba(245,158,11,0.15)" stroke-width="1" filter="url(#card-shadow-l)"/><rect x="0" y="0" width="4" height="46" rx="2" fill="url(#g-orange)"/><text x="20" y="19" fill="#1a1d21" font-size="10.5" font-weight="700" font-family="Inter">GraphQL Entity API</text><text x="20" y="33" fill="#8b939e" font-size="8" font-family="Inter">User identity, device, risk</text></g>
+  <g transform="translate(48, 424)"><rect width="180" height="34" rx="8" fill="rgba(245,158,11,0.04)" stroke="rgba(245,158,11,0.12)" stroke-width="1"/><text x="90" y="15" text-anchor="middle" fill="#d97706" font-size="9" font-weight="700" font-family="Inter">RAW JSON + GRAPHQL</text><text x="90" y="27" text-anchor="middle" fill="#8b939e" font-size="7.5" font-family="Inter">3 different schemas, 50+ fields</text></g>
+</g>
+
+<!-- ═══ INTEGRATION LAYER ═══ -->
+<g id="zone-il">
+  <rect x="295" y="80" width="640" height="790" rx="18" fill="url(#zone-il-l)" stroke="rgba(34,197,94,0.15)" stroke-width="1.5" stroke-dasharray="10 6"/>
+  <text x="615" y="110" text-anchor="middle" fill="#059669" font-size="15" font-weight="800" font-family="Inter">Integration Layer</text>
+  <text x="615" y="126" text-anchor="middle" fill="#8b939e" font-size="9" font-weight="500" font-family="Inter">Decision Engine &amp; Orchestration</text>
+
+  <!-- STEP 1: Ingest — card at (315,145) h=200 -->
+  <g id="step-1" class="step-card" data-step="1" style="cursor:pointer">
+    <rect x="315" y="145" width="285" height="200" rx="14" fill="url(#card-bg-l)" stroke="rgba(0,0,0,0.06)" stroke-width="1" filter="url(#card-shadow-l)"/>
+    <rect x="315" y="145" width="285" height="4" rx="14" fill="url(#g-green)" opacity="0.7"/>
+    <rect x="315" y="145" width="285" height="200" rx="14" fill="none" stroke="#22c55e" stroke-width="2.5" opacity="0" class="card-glow" data-step="1"/>
+    <text x="585" y="165" text-anchor="middle" fill="#22c55e" font-size="18" font-weight="900" opacity="0.1" font-family="Inter">01</text>
+    <text x="457" y="172" text-anchor="middle" fill="#059669" font-size="12" font-weight="700" font-family="Inter">Ingest &amp; Normalize</text>
+    <text x="457" y="186" text-anchor="middle" fill="#8b939e" font-size="8.5" font-family="Inter">Alert + Incident + Entity → CDM</text>
+    <rect x="370" y="196" width="175" height="24" rx="7" fill="rgba(34,197,94,0.06)" stroke="rgba(34,197,94,0.15)" stroke-width="1"/>
+    <text x="457" y="212" text-anchor="middle" fill="#059669" font-size="9" font-weight="600" font-family="Inter" id="step1-output">Canonical Data Model</text>
+    <foreignObject x="325" y="228" width="265" height="108"><div xmlns="http://www.w3.org/1999/xhtml" class="fo-wrap" id="fo-1"></div></foreignObject>
+  </g>
+
+  <!-- STEP 2: Correlate — card at (625,145) h=200 -->
+  <g id="step-2" class="step-card" data-step="2" style="cursor:pointer">
+    <rect x="625" y="145" width="285" height="200" rx="14" fill="url(#card-bg-l)" stroke="rgba(0,0,0,0.06)" stroke-width="1" filter="url(#card-shadow-l)"/>
+    <rect x="625" y="145" width="285" height="4" rx="14" fill="url(#g-purple)" opacity="0.7"/>
+    <rect x="625" y="145" width="285" height="200" rx="14" fill="none" stroke="#a855f7" stroke-width="2.5" opacity="0" class="card-glow" data-step="2"/>
+    <text x="895" y="165" text-anchor="middle" fill="#a855f7" font-size="18" font-weight="900" opacity="0.1" font-family="Inter">02</text>
+    <text x="767" y="172" text-anchor="middle" fill="#7c3aed" font-size="12" font-weight="700" font-family="Inter">Correlate Identity</text>
+    <text x="767" y="186" text-anchor="middle" fill="#8b939e" font-size="8.5" font-family="Inter">5-path cascade against Saviynt</text>
+    <rect x="680" y="196" width="175" height="24" rx="7" fill="rgba(168,85,247,0.06)" stroke="rgba(168,85,247,0.15)" stroke-width="1"/>
+    <text x="767" y="212" text-anchor="middle" fill="#7c3aed" font-size="9" font-weight="600" font-family="Inter" id="step2-output">Saviynt User Match</text>
+    <foreignObject x="635" y="228" width="265" height="108"><div xmlns="http://www.w3.org/1999/xhtml" class="fo-wrap" id="fo-2"></div></foreignObject>
+  </g>
+
+  <!-- STEP 3: Enrich — card at (315,360) h=200 -->
+  <g id="step-3" class="step-card" data-step="3" style="cursor:pointer">
+    <rect x="315" y="360" width="285" height="200" rx="14" fill="url(#card-bg-l)" stroke="rgba(0,0,0,0.06)" stroke-width="1" filter="url(#card-shadow-l)"/>
+    <rect x="315" y="360" width="285" height="4" rx="14" fill="url(#g-cyan)" opacity="0.7"/>
+    <rect x="315" y="360" width="285" height="200" rx="14" fill="none" stroke="#06b6d4" stroke-width="2.5" opacity="0" class="card-glow" data-step="3"/>
+    <text x="585" y="380" text-anchor="middle" fill="#06b6d4" font-size="18" font-weight="900" opacity="0.1" font-family="Inter">03</text>
+    <text x="457" y="387" text-anchor="middle" fill="#0891b2" font-size="12" font-weight="700" font-family="Inter">Enrich with Context</text>
+    <text x="457" y="401" text-anchor="middle" fill="#8b939e" font-size="8.5" font-family="Inter">Roles, Accounts, Entitlements from Saviynt</text>
+    <rect x="350" y="411" width="215" height="24" rx="7" fill="rgba(6,182,212,0.06)" stroke="rgba(6,182,212,0.15)" stroke-width="1"/>
+    <text x="457" y="427" text-anchor="middle" fill="#0891b2" font-size="9" font-weight="600" font-family="Inter" id="step3-output">Full Identity Profile</text>
+    <foreignObject x="325" y="443" width="265" height="108"><div xmlns="http://www.w3.org/1999/xhtml" class="fo-wrap" id="fo-3"></div></foreignObject>
+  </g>
+
+  <!-- STEP 4: Score — card at (625,360) h=200 -->
+  <g id="step-4" class="step-card" data-step="4" style="cursor:pointer">
+    <rect x="625" y="360" width="285" height="200" rx="14" fill="url(#card-bg-l)" stroke="rgba(0,0,0,0.06)" stroke-width="1" filter="url(#card-shadow-l)"/>
+    <rect x="625" y="360" width="285" height="4" rx="14" fill="url(#g-teal)" opacity="0.7"/>
+    <rect x="625" y="360" width="285" height="200" rx="14" fill="none" stroke="#14b8a6" stroke-width="2.5" opacity="0" class="card-glow" data-step="4"/>
+    <text x="895" y="380" text-anchor="middle" fill="#14b8a6" font-size="18" font-weight="900" opacity="0.1" font-family="Inter">04</text>
+    <text x="767" y="387" text-anchor="middle" fill="#0d9488" font-size="12" font-weight="700" font-family="Inter">Assess Risk Score</text>
+    <text x="767" y="401" text-anchor="middle" fill="#8b939e" font-size="8.5" font-family="Inter">6 weighted components → composite</text>
+    <rect x="690" y="411" width="155" height="24" rx="7" fill="rgba(239,68,68,0.06)" stroke="rgba(239,68,68,0.15)" stroke-width="1"/>
+    <text x="767" y="427" text-anchor="middle" fill="#0d9488" font-size="9" font-weight="700" font-family="Inter" id="step4-output">Composite Score (0-100)</text>
+    <foreignObject x="635" y="443" width="265" height="108"><div xmlns="http://www.w3.org/1999/xhtml" class="fo-wrap" id="fo-4"></div></foreignObject>
+  </g>
+
+  <!-- STEP 5: Rules — card at (315,575) h=200 -->
+  <g id="step-5" class="step-card" data-step="5" style="cursor:pointer">
+    <rect x="315" y="575" width="285" height="200" rx="14" fill="url(#card-bg-l)" stroke="rgba(0,0,0,0.06)" stroke-width="1" filter="url(#card-shadow-l)"/>
+    <rect x="315" y="575" width="285" height="4" rx="14" fill="url(#g-amber)" opacity="0.7"/>
+    <rect x="315" y="575" width="285" height="200" rx="14" fill="none" stroke="#f59e0b" stroke-width="2.5" opacity="0" class="card-glow" data-step="5"/>
+    <text x="585" y="595" text-anchor="middle" fill="#f59e0b" font-size="18" font-weight="900" opacity="0.1" font-family="Inter">05</text>
+    <text x="457" y="602" text-anchor="middle" fill="#b45309" font-size="12" font-weight="700" font-family="Inter">Rules &amp; Guardrails</text>
+    <text x="457" y="616" text-anchor="middle" fill="#8b939e" font-size="8.5" font-family="Inter">First-match-wins + 8 safety checks</text>
+    <rect x="370" y="626" width="175" height="24" rx="7" fill="rgba(239,68,68,0.06)" stroke="rgba(239,68,68,0.2)" stroke-width="1"/>
+    <text x="457" y="642" text-anchor="middle" fill="#b45309" font-size="9" font-weight="700" font-family="Inter" id="step5-output">Tier Assigned (T1-T4)</text>
+    <foreignObject x="325" y="658" width="265" height="108"><div xmlns="http://www.w3.org/1999/xhtml" class="fo-wrap" id="fo-5"></div></foreignObject>
+  </g>
+
+  <!-- STEP 6: Execute — card at (625,575) h=200 -->
+  <g id="step-6" class="step-card" data-step="6" style="cursor:pointer">
+    <rect x="625" y="575" width="285" height="200" rx="14" fill="url(#card-bg-l)" stroke="rgba(0,0,0,0.06)" stroke-width="1" filter="url(#card-shadow-l)"/>
+    <rect x="625" y="575" width="285" height="4" rx="14" fill="url(#g-red)" opacity="0.7"/>
+    <rect x="625" y="575" width="285" height="200" rx="14" fill="none" stroke="#ef4444" stroke-width="2.5" opacity="0" class="card-glow" data-step="6"/>
+    <text x="895" y="595" text-anchor="middle" fill="#ef4444" font-size="18" font-weight="900" opacity="0.1" font-family="Inter">06</text>
+    <text x="767" y="602" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="700" font-family="Inter">Execute Response</text>
+    <text x="767" y="616" text-anchor="middle" fill="#8b939e" font-size="8.5" font-family="Inter">Automated actions via Saviynt APIs</text>
+    <rect x="680" y="626" width="175" height="24" rx="7" fill="rgba(239,68,68,0.06)" stroke="rgba(239,68,68,0.15)" stroke-width="1"/>
+    <text x="767" y="642" text-anchor="middle" fill="#dc2626" font-size="9" font-weight="600" font-family="Inter" id="step6-output">Actions → Saviynt</text>
+    <foreignObject x="635" y="658" width="265" height="108"><div xmlns="http://www.w3.org/1999/xhtml" class="fo-wrap" id="fo-6"></div></foreignObject>
+  </g>
+
+  <!-- CLOSE LOOP -->
+  <g id="step-loop">
+    <rect x="375" y="790" width="480" height="50" rx="14" fill="url(#card-bg-l)" stroke="rgba(34,197,94,0.12)" stroke-width="1" filter="url(#card-shadow-l)"/>
+    <rect x="375" y="790" width="480" height="3" rx="14" fill="url(#g-green)" opacity="0.5"/>
+    <rect x="375" y="790" width="480" height="50" rx="14" fill="none" stroke="#22c55e" stroke-width="2.5" opacity="0" class="card-glow" data-step="loop"/>
+    <text x="444" y="820" fill="#059669" font-size="12" font-weight="700" font-family="Inter">Close the Loop</text>
+    <text x="444" y="833" fill="#8b939e" font-size="8.5" font-family="Inter">Tag CrowdStrike detections · Update incidents · Write audit trail</text>
+  </g>
+</g>
+
+<!-- ═══ SAVIYNT ZONE ═══ -->
+<g id="zone-sa">
+  <rect x="970" y="80" width="230" height="590" rx="18" fill="url(#zone-sa-l)" stroke="rgba(59,130,246,0.2)" stroke-width="1.5"/>
+  <text x="1085" y="110" text-anchor="middle" fill="#2563eb" font-size="15" font-weight="800" font-family="Inter">Saviynt</text>
+  <text x="1085" y="126" text-anchor="middle" fill="#8b939e" font-size="9" font-weight="500" font-family="Inter">Identity Governance Platform</text>
+  <g transform="translate(1040, 140)">
+    <circle cx="45" cy="40" r="36" fill="rgba(59,130,246,0.05)" stroke="rgba(59,130,246,0.15)" stroke-width="1"/>
+    <rect x="24" y="36" width="42" height="28" rx="6" fill="rgba(59,130,246,0.1)" stroke="url(#g-blue)" stroke-width="1.5"/>
+    <path d="M32,36 L32,28 A13,13 0 0,1 58,28 L58,36" fill="none" stroke="#3b82f6" stroke-width="2"/>
+    <circle cx="45" cy="48" r="3.5" fill="#3b82f6"/><line x1="45" y1="51" x2="45" y2="57" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(987, 246)" id="sav-item-1"><rect width="196" height="40" rx="10" fill="#fff" stroke="rgba(59,130,246,0.12)" stroke-width="1" filter="url(#card-shadow-l)"/><rect x="0" y="0" width="4" height="40" rx="2" fill="url(#g-blue)"/><text x="16" y="16" fill="#1a1d21" font-size="10" font-weight="700" font-family="Inter">User Identified</text><text x="16" y="29" fill="#8b939e" font-size="8" font-family="Inter" id="sav-user-txt">Saviynt username resolved</text></g>
+  <g transform="translate(987, 296)" id="sav-item-2"><rect width="196" height="40" rx="10" fill="#fff" stroke="rgba(239,68,68,0.12)" stroke-width="1" filter="url(#card-shadow-l)"/><rect x="0" y="0" width="4" height="40" rx="2" fill="url(#g-red)"/><text x="16" y="16" fill="#1a1d21" font-size="10" font-weight="700" font-family="Inter">Accounts Suspended</text><text x="16" y="29" fill="#8b939e" font-size="8" font-family="Inter" id="sav-suspend-txt">All linked accounts disabled</text></g>
+  <g transform="translate(987, 346)" id="sav-item-3"><rect width="196" height="40" rx="10" fill="#fff" stroke="rgba(239,68,68,0.12)" stroke-width="1" filter="url(#card-shadow-l)"/><rect x="0" y="0" width="4" height="40" rx="2" fill="url(#g-red)"/><text x="16" y="16" fill="#1a1d21" font-size="10" font-weight="700" font-family="Inter">Entitlements Revoked</text><text x="16" y="29" fill="#8b939e" font-size="8" font-family="Inter" id="sav-revoke-txt">High-risk roles removed</text></g>
+  <g transform="translate(987, 396)" id="sav-item-4"><rect width="196" height="40" rx="10" fill="#fff" stroke="rgba(245,158,11,0.12)" stroke-width="1" filter="url(#card-shadow-l)"/><rect x="0" y="0" width="4" height="40" rx="2" fill="url(#g-amber)"/><text x="16" y="16" fill="#1a1d21" font-size="10" font-weight="700" font-family="Inter">Password Reset</text><text x="16" y="29" fill="#8b939e" font-size="8" font-family="Inter" id="sav-pwd-txt">Credential rotation forced</text></g>
+  <g transform="translate(987, 446)" id="sav-item-5"><rect width="196" height="40" rx="10" fill="#fff" stroke="rgba(34,197,94,0.12)" stroke-width="1" filter="url(#card-shadow-l)"/><rect x="0" y="0" width="4" height="40" rx="2" fill="url(#g-green)"/><text x="16" y="16" fill="#1a1d21" font-size="10" font-weight="700" font-family="Inter">Audit Trail</text><text x="16" y="29" fill="#8b939e" font-size="8" font-family="Inter">Complete action log written</text></g>
+  <g transform="translate(987, 510)"><rect width="196" height="30" rx="8" fill="rgba(59,130,246,0.03)" stroke="rgba(59,130,246,0.1)" stroke-width="1"/><text x="98" y="13" text-anchor="middle" fill="#3b82f6" font-size="8.5" font-weight="700" font-family="Inter">21 CONNECTED ENDPOINTS</text><text x="98" y="24" text-anchor="middle" fill="#8b939e" font-size="7.5" font-family="Inter">AD · SAP · ServiceNow · Workday · AWS</text></g>
+</g>
+
+<!-- ═══ FLOW ARROWS (updated for new card positions) ═══ -->
+<!-- CS → Step 1 -->
+<path d="M 260 340 L 300 340 L 300 245 L 315 245" fill="none" stroke="#f59e0b" stroke-width="2" class="flow-fwd" marker-end="url(#a-o)" opacity="0.45"/>
+<!-- Step 1 → Step 2 -->
+<line x1="600" y1="245" x2="625" y2="245" fill="none" stroke="#22c55e" stroke-width="2" class="flow-fwd" marker-end="url(#a-g)" opacity="0.4"/>
+<!-- Step 2 → Step 3 (zigzag down) -->
+<path d="M 767 345 L 767 352 L 457 352 L 457 360" fill="none" stroke="#a855f7" stroke-width="2" class="flow-fwd" marker-end="url(#a-p)" opacity="0.4"/>
+<!-- Step 3 → Step 4 -->
+<line x1="600" y1="460" x2="625" y2="460" fill="none" stroke="#06b6d4" stroke-width="2" class="flow-fwd" marker-end="url(#a-c)" opacity="0.4"/>
+<!-- Step 4 → Step 5 (zigzag down) -->
+<path d="M 767 560 L 767 567 L 457 567 L 457 575" fill="none" stroke="#14b8a6" stroke-width="2" class="flow-fwd" marker-end="url(#a-t)" opacity="0.4"/>
+<!-- Step 5 → Step 6 -->
+<line x1="600" y1="675" x2="625" y2="675" fill="none" stroke="#f59e0b" stroke-width="2" class="flow-fwd" marker-end="url(#a-am)" opacity="0.4"/>
+<!-- Step 6 → Saviynt -->
+<path d="M 910 675 L 950 675 L 950 420 L 970 420" fill="none" stroke="#ef4444" stroke-width="2" class="flow-fwd" marker-end="url(#a-r)" opacity="0.45"/>
+<!-- Saviynt → Close Loop -->
+<path d="M 1085 660 L 1085 730 L 870 730 L 870 815 L 855 815" fill="none" stroke="#22c55e" stroke-width="2" class="flow-ret" marker-end="url(#a-g)" opacity="0.3"/>
+<!-- Close Loop → CS -->
+<path d="M 375 815 L 310 815 L 310 530 L 260 530" fill="none" stroke="#22c55e" stroke-width="2" class="flow-ret" marker-end="url(#a-g)" opacity="0.3"/>
+
+<!-- SIGNAL DOT -->
+<circle r="0" fill="#f59e0b" opacity="0" id="dot" filter="url(#glow)"/>
+
+<!-- STATUS BAR -->
+<g id="status-bar">
+  <rect x="360" y="860" width="530" height="44" rx="14" fill="#fff" stroke="rgba(0,0,0,0.06)" stroke-width="1" filter="url(#card-shadow-l)"/>
+  <rect x="360" y="860" width="530" height="3" rx="14" fill="url(#g-green)" opacity="0.3"/>
+  <circle cx="388" cy="882" r="5" fill="#8b939e" id="s-dot"><animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/></circle>
+  <text x="404" y="878" fill="#1a1d21" font-size="11.5" font-weight="700" font-family="Inter" id="s-text">Select a scenario to begin</text>
+  <text x="404" y="892" fill="#8b939e" font-size="9" font-weight="400" font-family="Inter" id="s-sub"></text>
+</g>
+
+<!-- USE CASES -->
+<g transform="translate(30, 630)">
+  <text x="0" y="0" fill="#8b939e" font-size="8" font-weight="700" font-family="Inter" letter-spacing="1.5">USE CASES</text>
+  <rect x="0" y="10" width="220" height="26" rx="7" fill="rgba(239,68,68,0.04)" stroke="rgba(239,68,68,0.12)" stroke-width="1"/><rect x="0" y="10" width="3" height="26" rx="2" fill="#ef4444"/><text x="12" y="26" fill="#ef4444" font-size="8" font-weight="700" font-family="Inter">UC1</text><text x="36" y="26" fill="#5e6670" font-size="8" font-family="Inter">Compromised Creds → Suspend</text>
+  <rect x="0" y="42" width="220" height="26" rx="7" fill="rgba(249,115,22,0.04)" stroke="rgba(249,115,22,0.12)" stroke-width="1"/><rect x="0" y="42" width="3" height="26" rx="2" fill="#f97316"/><text x="12" y="58" fill="#f97316" font-size="8" font-weight="700" font-family="Inter">UC2</text><text x="36" y="58" fill="#5e6670" font-size="8" font-family="Inter">Priv. Abuse → Revoke Admin</text>
+  <rect x="0" y="74" width="220" height="26" rx="7" fill="rgba(234,179,8,0.04)" stroke="rgba(234,179,8,0.12)" stroke-width="1"/><rect x="0" y="74" width="3" height="26" rx="2" fill="#eab308"/><text x="12" y="90" fill="#a16207" font-size="8" font-weight="700" font-family="Inter">UC3</text><text x="36" y="90" fill="#5e6670" font-size="8" font-family="Inter">Risk-Based → Dynamic MFA</text>
+  <rect x="0" y="106" width="220" height="26" rx="7" fill="rgba(59,130,246,0.04)" stroke="rgba(59,130,246,0.12)" stroke-width="1"/><rect x="0" y="106" width="3" height="26" rx="2" fill="#3b82f6"/><text x="12" y="122" fill="#3b82f6" font-size="8" font-weight="700" font-family="Inter">UC4</text><text x="36" y="122" fill="#5e6670" font-size="8" font-family="Inter">Enriched Access Certification</text>
+</g>
+
+</svg>
+</div>
+</div>
+
+<!-- Click-to-expand detail hint -->
+<div class="detail-hint" id="detail-hint">Click any completed step in the diagram for full details</div>
+
+<!-- Full detail overlay (shown on click) -->
+<div class="detail-overlay" id="detail-overlay"></div>
+
+<script>
+const TIER_LABELS = {T1:"Full Lockout",T2:"Targeted Response",T3:"Governed Response",T4:"Enrich Only"};
+const STEP_NAMES = ["Ingest & Normalize","Correlate Identity","Enrich with Context","Assess Risk","Rules & Guardrails","Execute Response"];
+const STEP_COLORS = ['#22c55e','#a855f7','#06b6d4','#14b8a6','#f59e0b','#ef4444'];
+const ICO = {
+  check: `<svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg>`,
+  x: `<svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"/></svg>`,
+  warn: `<svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"/></svg>`,
+};
+function tc(t){return{T1:'#ef4444',T2:'#f97316',T3:'#a16207',T4:'#059669'}[t]||'#666'}
+function isDark(){return document.documentElement.getAttribute('data-theme')==='dark'}
+function tbg(t){
+  if(isDark()) return{T1:'#2e1215',T2:'#2e1f0e',T3:'#2e2a0e',T4:'#0d2e23'}[t]||'#1e293b';
+  return{T1:'#fef2f2',T2:'#fff7ed',T3:'#fefce8',T4:'#ecfdf5'}[t]||'#f5f5f5';
+}
+function tbdr(t){
+  if(isDark()) return{T1:'#7f1d1d',T2:'#7c2d12',T3:'#713f12',T4:'#064e3b'}[t]||'#334155';
+  return{T1:'#fecaca',T2:'#fed7aa',T3:'#fde68a',T4:'#a7f3d0'}[t]||'#e5e7eb';
+}
+
+const dot = document.getElementById('dot');
+const sText = document.getElementById('s-text');
+const sSub = document.getElementById('s-sub');
+const sDot = document.getElementById('s-dot');
+const glows = document.querySelectorAll('.card-glow');
+let simData = null;
+let completedSteps = {};
+
+function setPos(el,x,y){el.setAttribute('cx',x);el.setAttribute('cy',y)}
+function setColor(el,c){el.setAttribute('fill',c)}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+function highlightStep(step){glows.forEach(g=>{g.setAttribute('opacity',step&&g.dataset.step===step?'0.8':'0')})}
+
+function animateMove(fx,fy,tx,ty,color,dur){
+  return new Promise(resolve=>{
+    const start=performance.now();
+    function tick(now){
+      const t=Math.min((now-start)/dur,1);
+      const e=t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+      setPos(dot,fx+(tx-fx)*e,fy+(ty-fy)*e);setColor(dot,color);
+      if(t<1)requestAnimationFrame(tick);else resolve();
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+// ── Init ──────────────────────────────────────────────────
+async function init(){
+  try{const r=await fetch("/api/saviynt/test");const d=await r.json();document.getElementById("sav-status").classList.add(d.status==="connected"?"connected":"")}catch{}
+  const r=await fetch("/api/scenarios");const d=await r.json();const sel=document.getElementById("scenario-select");
+  for(const[uc,scenarios]of Object.entries(d.scenarios)){
+    const og=document.createElement("optgroup");og.label={UC1:"UC1 — Compromised Credentials",UC2:"UC2 — Privileged Access Abuse",UC3:"UC3 — Risk-Based Auth",UC4:"UC4 — Enriched Certification"}[uc]||uc;
+    for(const s of scenarios){const o=document.createElement("option");o.value=s.id;o.textContent=`${s.title} (${s.expected_tier}, ~${s.expected_score})`;og.appendChild(o)}
+    sel.appendChild(og);
+  }
+  sel.onchange=()=>{document.getElementById("btn-run").disabled=!sel.value;document.getElementById("run-status").textContent="";resetDiagram()};
+
+  // Click handler for step cards → show full detail overlay
+  document.querySelectorAll('.step-card').forEach(g=>{
+    g.addEventListener('click', ()=>{
+      const num = parseInt(g.dataset.step);
+      if(completedSteps[num]) showDetailOverlay(num, completedSteps[num]);
+    });
+  });
+}
+
+function resetDiagram(){
+  highlightStep(null);dot.setAttribute('opacity','0');dot.setAttribute('r','0');
+  sText.textContent='Select a scenario to begin';sSub.textContent='';setColor(sDot,'#8b939e');
+  completedSteps={};
+  // Reset output pills
+  document.getElementById('step1-output').textContent='Canonical Data Model';
+  document.getElementById('step2-output').textContent='Saviynt User Match';
+  document.getElementById('step3-output').textContent='Full Identity Profile';
+  document.getElementById('step4-output').textContent='Composite Score (0-100)';
+  document.getElementById('step5-output').textContent='Tier Assigned (T1-T4)';
+  document.getElementById('step6-output').textContent='Actions → Saviynt';
+  // Clear foreignObject contents
+  for(let i=1;i<=6;i++){const fo=document.getElementById(`fo-${i}`);if(fo){fo.innerHTML='';fo.className='fo-wrap'}}
+  // Reset saviynt side
+  document.getElementById('sav-user-txt').textContent='Saviynt username resolved';
+  document.getElementById('sav-suspend-txt').textContent='All linked accounts disabled';
+  document.getElementById('sav-revoke-txt').textContent='High-risk roles removed';
+  document.getElementById('sav-pwd-txt').textContent='Credential rotation forced';
+  // Hide detail
+  document.getElementById('detail-hint').style.display='none';
+  document.getElementById('detail-overlay').style.display='none';
+  document.getElementById('detail-overlay').innerHTML='';
+}
+
+// ── Waypoints (updated for new card positions) ───────────
+const WP=[
+  {x:145,y:340,dur:0,color:'#f59e0b',step:null,text:'Alert Detected',sub:'CrowdStrike identifies an identity threat'},
+  {x:457,y:245,dur:900,color:'#22c55e',step:'1',text:'Step 1 — Ingest & Normalize',sub:'Raw alert → unified Canonical Data Model'},
+  {x:767,y:245,dur:600,color:'#a855f7',step:'2',text:'Step 2 — Correlate Identity',sub:'5-path cascade: Username → Email → EmpID → Name → Manual'},
+  {x:457,y:460,dur:700,color:'#06b6d4',step:'3',text:'Step 3 — Enrich with Context',sub:'Roles + Accounts + Entitlements from Saviynt'},
+  {x:767,y:460,dur:600,color:'#14b8a6',step:'4',text:'Step 4 — Assess Risk Score',sub:'6 weighted components → Composite Score'},
+  {x:457,y:675,dur:700,color:'#f59e0b',step:'5',text:'Step 5 — Rules & Guardrails',sub:'First-match policy rule + 8 guardrails validated'},
+  {x:767,y:675,dur:600,color:'#ef4444',step:'6',text:'Step 6 — Execute Response',sub:'Tier-appropriate actions dispatched to Saviynt'},
+  {x:1085,y:420,dur:800,color:'#3b82f6',step:null,text:'Executing in Saviynt',sub:'Actions executed across connected endpoints'},
+  {x:615,y:815,dur:800,color:'#22c55e',step:'loop',text:'Closing the Loop',sub:'Tag detections + Update incidents + Audit trail'},
+];
+
+// ── Inject compact data into foreignObject ───────────────
+function injectFO(num, stepData){
+  const fo = document.getElementById(`fo-${num}`);
+  if(!fo) return;
+  const d = stepData.data;
+  let html = '';
+
+  if(num===1){
+    const c=d.cdm;
+    const sevColor={CRITICAL:'#ef4444',HIGH:'#f97316',MEDIUM:'#d97706',LOW:isDark()?'#94a3b8':'#5e6670'}[c.severity]||'#666';
+    html=`
+      <div class="fo-row"><span class="fo-lbl">Detection</span><span class="fo-val fo-bold">${c.detection_name}</span></div>
+      <div class="fo-row"><span class="fo-lbl">Severity</span><span class="fo-badge" style="background:${sevColor}15;color:${sevColor};border:1px solid ${sevColor}40">${c.severity}</span> <span class="fo-dim" style="margin-left:4px">${(c.raw_confidence*100).toFixed(0)}% conf.</span></div>
+      <div class="fo-row"><span class="fo-lbl">Identity</span><span class="fo-val fo-bold">${c.identity_hint}</span></div>
+      <div class="fo-row"><span class="fo-lbl">MITRE</span><span class="fo-val">${c.mitre_technique}</span></div>
+      <div class="fo-row"><span class="fo-lbl">Tactic</span><span class="fo-val">${c.mitre_tactic}</span></div>`;
+  }
+  else if(num===2){
+    html=`<div class="fo-banner ${d.matched?'fo-match':'fo-nomatch'}">${d.matched?'&#10003; Identity Correlated':'&#10007; No Match Found'}</div>`;
+    if(d.matched) html+=`<div class="fo-row"><span class="fo-lbl">Path</span><span class="fo-val fo-bold">${d.match_path}</span></div>`;
+    if(d.saviynt_user) html+=`<div class="fo-row"><span class="fo-lbl">User</span><span class="fo-val fo-bold">${d.saviynt_user.displayname||d.saviynt_user.username||'—'}</span></div>`;
+    html+=`<div class="fo-dim" style="margin-top:3px">${d.paths_tried.length} paths checked</div>`;
+  }
+  else if(num===3){
+    html=`<div class="fo-row"><span class="fo-lbl">Name</span><span class="fo-val fo-bold">${d.user_display_name||'N/A'}</span></div>`;
+    html+=`<div class="fo-counts">
+      <span class="fo-count">${d.total_accounts}<small>accounts</small></span>
+      <span class="fo-count">${d.total_entitlements}<small>entitlements</small></span>
+      <span class="fo-count">${d.roles?d.roles.length:0}<small>roles</small></span>
+    </div>`;
+    if(d.is_privileged) html+=`<div class="fo-badge" style="background:var(--danger-light);color:#ef4444;border:1px solid rgba(239,68,68,0.3);font-size:9px">&#9888; Privileged User</div>`;
+  }
+  else if(num===4){
+    const t=d.tier, color=tc(t);
+    html=`<div class="fo-score-row">
+      <span class="fo-score" style="color:${color}">${d.composite_score}</span>
+      <span class="fo-tier" style="background:${tbg(t)};color:${color};border:1px solid ${tbdr(t)}">${t}</span>
+    </div>
+    <div class="fo-dim">${TIER_LABELS[t]}</div>`;
+    if(d.raw_total>100) html+=`<div class="fo-dim">Raw: ${d.raw_total}/205 (capped at 100)</div>`;
+    // Mini component bar
+    const top3=[{l:'Sev',v:d.severity_x_confidence,m:95},{l:'Blast',v:d.blast_radius_score,m:30},{l:'Priv',v:d.privilege_bonus,m:20}];
+    html+=`<div style="display:flex;gap:6px;margin-top:4px">`;
+    for(const c of top3) html+=`<div style="flex:1"><div style="font-size:7.5px;color:var(--text-muted);font-weight:600">${c.l}: ${c.v}</div><div style="height:3px;background:var(--border-light);border-radius:2px;overflow:hidden"><div style="height:100%;width:${(c.v/c.m)*100}%;background:${color};border-radius:2px"></div></div></div>`;
+    html+=`</div>`;
+  }
+  else if(num===5){
+    const rule=d.rule, g=d.guardrails, color=tc(rule.tier);
+    html=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+      <span class="fo-badge" style="background:${color};color:#fff">${rule.rule_id}</span>
+      <span class="fo-val fo-bold" style="font-size:10px">${rule.rule_name}</span>
+    </div>`;
+    html+=`<div class="fo-banner ${g.all_passed?'fo-match':'fo-nomatch'}">${g.all_passed?'&#10003; All '+g.checks.length+' guardrails passed':'&#10007; BLOCKED by guardrail'}</div>`;
+    html+=`<div class="fo-dim">${rule.condition_summary}</div>`;
+  }
+  else if(num===6){
+    html=`<div class="fo-banner fo-dry">&#9888; DRY RUN — ${d.actions.length} action(s)</div>`;
+    if(!d.would_execute) html+=`<div class="fo-dim" style="color:#ef4444;font-weight:600;margin-bottom:3px">Blocked: ${d.blocked_reason}</div>`;
+    html+=`<div class="fo-actions">`;
+    for(const a of d.actions) html+=`<span class="fo-action-tag">${a.action_type}</span>`;
+    html+=`</div>`;
+  }
+
+  fo.innerHTML = html;
+  requestAnimationFrame(()=>fo.classList.add('visible'));
+}
+
+function showProcessingFO(num){
+  const fo = document.getElementById(`fo-${num}`);
+  if(!fo) return;
+  fo.innerHTML = `<span class="spinner" style="width:12px;height:12px;border-width:1.5px"></span><span style="font-size:10px;color:var(--text-muted);font-weight:500">Processing...</span>`;
+  fo.className = 'fo-wrap processing';
+}
+
+// ── Simulate ──────────────────────────────────────────────
+async function simulate(){
+  const id=document.getElementById("scenario-select").value;if(!id)return;
+  resetDiagram();
+  const btn=document.getElementById("btn-run");const status=document.getElementById("run-status");
+  btn.disabled=true;document.getElementById("btn-label").textContent="Simulating...";
+  status.innerHTML='<span class="spinner"></span> Calling API...';
+
+  try{
+    const r=await fetch(`/api/run/${id}`,{method:"POST"});if(!r.ok)throw new Error(`HTTP ${r.status}`);
+    const data=await r.json();simData=data;
+    dot.setAttribute('opacity','1');dot.setAttribute('r','8');
+
+    let px=WP[0].x,py=WP[0].y;
+    setPos(dot,px,py);setColor(dot,WP[0].color);setColor(sDot,WP[0].color);
+    sText.textContent=WP[0].text;sSub.textContent=WP[0].sub;
+    await sleep(600);
+
+    for(let i=1;i<WP.length;i++){
+      const w=WP[i];
+      setColor(sDot,w.color);sText.textContent=w.text;sSub.textContent=w.sub;
+      highlightStep(w.step);
+
+      const stepIdx=parseInt(w.step)-1;
+      if(stepIdx>=0&&stepIdx<6) showProcessingFO(stepIdx+1);
+
+      await animateMove(px,py,w.x,w.y,w.color,w.dur);
+      px=w.x;py=w.y;
+
+      if(stepIdx>=0&&stepIdx<6&&data.steps[stepIdx]){
+        updatePillText(stepIdx+1,data.steps[stepIdx]);
+        injectFO(stepIdx+1,data.steps[stepIdx]);
+        completedSteps[stepIdx+1]=data.steps[stepIdx];
+      }
+      if(w.step===null&&i===7)updateSaviyntSide(data);
+      await sleep(900);
+    }
+
+    highlightStep(null);
+    sText.textContent='Pipeline Complete';sSub.textContent='Threat detected → Scored → Tier assigned → Response executed → Loop closed';
+    setColor(sDot,'#10b981');
+    status.innerHTML=`${ICO.check} Simulation complete`;status.className='run-status done';
+    document.getElementById('detail-hint').style.display='block';
+  }catch(e){
+    status.textContent=`Error: ${e.message}`;status.className='run-status';
+  }
+  btn.disabled=false;document.getElementById("btn-label").textContent="Simulate Pipeline";
+}
+
+function updatePillText(num,step){
+  const d=step.data;
+  if(num===1){}
+  if(num===2){document.getElementById('step2-output').textContent=d.matched?'User Matched':'No Match'}
+  if(num===3){}
+  if(num===4){document.getElementById('step4-output').textContent=`Score: ${d.composite_score} → ${d.tier}`}
+  if(num===5){document.getElementById('step5-output').textContent=`${d.rule.rule_id}: ${d.rule.tier}`}
+  if(num===6){}
+}
+
+function updateSaviyntSide(data){
+  const d3=data.steps[2]?.data;
+  if(d3)document.getElementById('sav-user-txt').textContent=d3.user_display_name||'User resolved';
+  const d6=data.steps[5]?.data;
+  if(d6&&d6.actions){
+    const types=d6.actions.map(a=>a.action_type);
+    document.getElementById('sav-suspend-txt').textContent=types.includes('suspendAccount')?'Account suspension queued':'Not applicable';
+    document.getElementById('sav-revoke-txt').textContent=types.includes('removeRole')?'Admin roles revoked':'Not applicable';
+    document.getElementById('sav-pwd-txt').textContent=types.includes('forcePasswordReset')?'Password reset forced':'Not applicable';
+  }
+}
+
+// ── Detail overlay (on card click) ───────────────────────
+function showDetailOverlay(num, stepData){
+  const overlay=document.getElementById('detail-overlay');
+  const color=STEP_COLORS[num-1];
+  overlay.style.display='block';
+  overlay.innerHTML=`<div class="detail-card">
+    <div class="detail-card-hdr">
+      <div class="dc-num" style="background:${color}">${num}</div>
+      <div class="dc-title">${STEP_NAMES[num-1]} — Full Details</div>
+      <button class="dc-close" onclick="document.getElementById('detail-overlay').style.display='none'">&#10005;</button>
+    </div>
+    <div class="detail-card-body">${renderStep(num, stepData)}</div>
+  </div>`;
+  overlay.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ── Step renderers (full detail for overlay) ─────────────
+function renderStep(n,s){const d=s.data;switch(n){case 1:return rI(d);case 2:return rC(d);case 3:return rE(d);case 4:return rS(d);case 5:return rR(d);case 6:return rX(d);default:return `<pre class="code-block">${JSON.stringify(d,null,2)}</pre>`}}
+
+function rI(d){
+  const c=d.cdm;
+  return `<div class="s-label">Canonical Data Model</div>
+  <div class="d-grid">
+    <span class="d-label">Alert ID</span><span class="d-value" style="font-family:monospace;font-size:12px">${c.alert_id}</span>
+    <span class="d-label">Detection</span><span class="d-value" style="font-weight:600">${c.detection_name}</span>
+    <span class="d-label">MITRE</span><span class="d-value"><code style="background:var(--code-bg);padding:2px 6px;border-radius:3px;font-size:12px">${c.mitre_technique}</code> ${c.mitre_tactic}</span>
+    <span class="d-label">Severity</span><span class="d-value sev-${c.severity.toLowerCase()}">${c.severity}</span>
+    <span class="d-label">Identity Hint</span><span class="d-value" style="font-weight:600">${c.identity_hint}</span>
+    <span class="d-label">Confidence</span><span class="d-value">${(c.raw_confidence*100).toFixed(0)}%</span>
+  </div>
+  <div class="desc-block">${c.description}</div>
+  <details style="margin-top:8px"><summary class="toggle-d">View raw alert JSON</summary><pre class="code-block" style="margin-top:4px">${JSON.stringify(d.raw_alert,null,2)}</pre></details>`;
+}
+
+function rC(d){
+  let h=`<div class="corr-banner ${d.matched?'matched':'unmatched'}">${d.matched?ICO.check:ICO.x} ${d.matched?'Identity Correlated Successfully':'No Identity Match Found'}</div><div class="s-label">5-Path Cascade</div><ul class="corr-paths">`;
+  for(const p of d.paths_tried){const hit=d.match_path===p;h+=`<li class="corr-path ${hit?'hit':''}"><span class="corr-dot ${hit?'g':'n'}"></span>${p}${hit?'<span class="corr-match-tag">Matched</span>':''}</li>`}
+  h+=`</ul>`;
+  if(d.saviynt_user)h+=`<details style="margin-top:8px"><summary class="toggle-d">View Saviynt user record</summary><pre class="code-block" style="margin-top:4px">${JSON.stringify(d.saviynt_user,null,2)}</pre></details>`;
+  return h;
+}
+
+function rE(d){
+  let h=`<div class="s-label">User Profile</div>
+  <div class="d-grid">
+    <span class="d-label">Display Name</span><span class="d-value" style="font-weight:600">${d.user_display_name||'N/A'}</span>
+    <span class="d-label">Status</span><span class="d-value">${d.user_status==='1'?'Active':d.user_status==='0'?'Inactive':(d.user_status||'N/A')}</span>
+    <span class="d-label">Department</span><span class="d-value">${d.department||'N/A'}</span>
+    <span class="d-label">Privileged</span><span class="d-value">${d.is_privileged?'<span style="color:#ef4444;font-weight:700">Yes</span>':'No'}</span>
+  </div>
+  <div class="e-stats">
+    <div class="e-stat"><div class="e-num">${d.total_accounts}</div><div class="e-lbl">Accounts</div></div>
+    <div class="e-stat"><div class="e-num">${d.total_entitlements}</div><div class="e-lbl">Entitlements</div></div>
+    <div class="e-stat"><div class="e-num">${d.roles?d.roles.length:0}</div><div class="e-lbl">Roles</div></div>
+  </div>`;
+  if(d.risk_indicators&&d.risk_indicators.length){h+=`<div style="display:flex;flex-wrap:wrap;gap:4px">`;for(const ri of d.risk_indicators)h+=`<span class="risk-tag">${ICO.warn} ${ri}</span>`;h+=`</div>`}
+  return h;
+}
+
+function rS(d){
+  const s=d.composite_score,t=d.tier,color=tc(t),r=29,circ=2*Math.PI*r,off=circ-(s/100)*circ;
+  const comps=[{l:"Severity x Conf.",v:d.severity_x_confidence,m:95},{l:"Entity Risk",v:d.entity_risk_bonus,m:20},{l:"Blast Radius",v:d.blast_radius_score,m:30},{l:"Privilege",v:d.privilege_bonus,m:20},{l:"Repeat Offender",v:d.repeat_offender_bonus,m:15},{l:"Risk Factor",v:d.risk_factor_bonus,m:25}];
+  let h=`<div class="score-hero">
+    <div class="score-ring"><svg viewBox="0 0 70 70"><circle class="rbg" cx="35" cy="35" r="${r}"/><circle class="rfill" cx="35" cy="35" r="${r}" stroke="${color}" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/></svg><div class="stxt"><div class="snum" style="color:${color}">${s}</div><div class="slbl">/ 100</div></div></div>
+    <div style="flex:1"><div style="display:inline-flex;font-size:14px;font-weight:700;padding:4px 12px;border-radius:8px;background:${tbg(t)};color:${color};border:1px solid ${tbdr(t)};margin-bottom:4px">${t}</div><div style="font-size:11px;color:var(--text-secondary)">Tier ${t.slice(1)} — ${TIER_LABELS[t]}</div>${d.raw_total>100?`<div style="font-size:10px;color:var(--text-muted);margin-top:3px">Raw: ${d.raw_total} / 205 (capped)</div>`:''}</div>
+  </div>
+  <div class="s-label">Breakdown</div><div class="score-comp-grid">`;
+  for(const c of comps)h+=`<div class="sc-cell"><div class="sc-lbl">${c.l}</div><div class="sc-bar"><div class="sc-bar-fill" style="width:${(c.v/c.m)*100}%"></div></div><span class="sc-val">${c.v}</span><span class="sc-max"> / ${c.m}</span></div>`;
+  return h+`</div>`;
+}
+
+function rR(d){
+  const rule=d.rule,g=d.guardrails,t=rule.tier,color=tc(t);
+  let h=`<div class="s-label">Matched Rule</div>
+  <div class="rule-card" style="background:${tbg(t)};border-color:${tbdr(t)}">
+    <div class="rh"><span class="rid" style="background:${color}">${rule.rule_id}</span><span class="rn" style="color:${color}">${rule.rule_name}</span></div>
+    <div class="rc">${rule.condition_summary}</div>
+    <div class="ra">${rule.action_description}</div>
+  </div>
+  <div class="s-label">Guardrails ${g.all_passed?'<span style="color:#10b981;font-weight:700;margin-left:4px">ALL PASSED</span>':'<span style="color:#ef4444;font-weight:700;margin-left:4px">BLOCKED</span>'}</div>
+  <div class="gr-grid">`;
+  for(const c of g.checks){const p=c.status==="passed";h+=`<div class="gr-item ${p?'passed':'blocked'}"><span style="color:${p?'#10b981':'#ef4444'};flex-shrink:0;margin-top:1px">${p?ICO.check:ICO.x}</span><div><div class="g-n">${c.guardrail_id} ${c.name}</div><div class="g-dt">${c.detail}</div></div></div>`}
+  return h+`</div>`;
+}
+
+function rX(d){
+  let h=`<div class="dryrun-banner">${ICO.warn} DRY RUN — No actions executed against Saviynt</div>`;
+  if(!d.would_execute)h+=`<div style="color:#ef4444;font-weight:600;font-size:12px;margin-bottom:10px;display:flex;align-items:center;gap:6px">${ICO.x} Blocked: ${d.blocked_reason}</div>`;
+  for(const a of d.actions){
+    const color=tc(a.tier);
+    h+=`<div class="action-card">
+      <div class="ah"><span class="at" style="background:${tbg(a.tier)};color:${color}">${a.action_type}</span></div>
+      <div class="ad">${a.description}</div>
+      <div class="ae">${a.http_method} ${a.saviynt_endpoint}</div>
+      <details><summary class="toggle-d">View payload</summary><pre class="code-block" style="margin-top:4px">${JSON.stringify(a.payload,null,2)}</pre></details>
+    </div>`;
+  }
+  return h;
+}
+
+// ── Theme Toggle ──
+const SVG_THEME = {
+  light: {
+    cardGrad: ['#ffffff','0.95','#f8f9fb','0.98'],
+    cardBg: '#fff',
+    textPrimary: '#1a1d21',
+    textMuted: '#8b939e',
+    textSecondary: '#5e6670',
+    zoneCs: ['#f59e0b','0.06','0.02'],
+    zoneIl: ['#22c55e','0.04','0.01'],
+    zoneSa: ['#3b82f6','0.06','0.02'],
+  },
+  dark: {
+    cardGrad: ['#1e293b','0.95','#162032','0.98'],
+    cardBg: '#1e293b',
+    textPrimary: '#e2e8f0',
+    textMuted: '#94a3b8',
+    textSecondary: '#94a3b8',
+    zoneCs: ['#f59e0b','0.12','0.06'],
+    zoneIl: ['#22c55e','0.08','0.03'],
+    zoneSa: ['#3b82f6','0.12','0.06'],
+  }
+};
+
+function patchSvgTheme(theme) {
+  const svg = document.getElementById('pipeline-svg');
+  if (!svg) return;
+  const c = SVG_THEME[theme];
+
+  // Patch card-bg-l gradient (step card backgrounds)
+  const grad = svg.getElementById('card-bg-l');
+  if (grad) {
+    const stops = grad.querySelectorAll('stop');
+    if (stops[0]) { stops[0].setAttribute('stop-color', c.cardGrad[0]); stops[0].setAttribute('stop-opacity', c.cardGrad[1]); }
+    if (stops[1]) { stops[1].setAttribute('stop-color', c.cardGrad[2]); stops[1].setAttribute('stop-opacity', c.cardGrad[3]); }
+  }
+
+  // Patch zone gradients (increase opacity in dark for visibility)
+  const zoneCs = svg.getElementById('zone-cs-l');
+  if (zoneCs) { const s = zoneCs.querySelectorAll('stop'); s[0]?.setAttribute('stop-opacity', c.zoneCs[1]); s[1]?.setAttribute('stop-opacity', c.zoneCs[2]); }
+  const zoneIl = svg.getElementById('zone-il-l');
+  if (zoneIl) { const s = zoneIl.querySelectorAll('stop'); s[0]?.setAttribute('stop-opacity', c.zoneIl[1]); s[1]?.setAttribute('stop-opacity', c.zoneIl[2]); }
+  const zoneSa = svg.getElementById('zone-sa-l');
+  if (zoneSa) { const s = zoneSa.querySelectorAll('stop'); s[0]?.setAttribute('stop-opacity', c.zoneSa[1]); s[1]?.setAttribute('stop-opacity', c.zoneSa[2]); }
+
+  // Patch small card backgrounds (API cards, Saviynt items, status bar)
+  const bgColors = ['#fff','#ffffff', SVG_THEME.light.cardBg, SVG_THEME.dark.cardBg];
+  svg.querySelectorAll('rect').forEach(r => {
+    if (bgColors.includes(r.getAttribute('fill')) && parseFloat(r.getAttribute('width')) > 5) r.setAttribute('fill', c.cardBg);
+  });
+
+  // Patch all text colors (match both light and dark values for bidirectional toggle)
+  const primaryFills = ['#1a1d21', SVG_THEME.light.textPrimary, SVG_THEME.dark.textPrimary];
+  const mutedFills = ['#8b939e', SVG_THEME.light.textMuted, SVG_THEME.dark.textMuted];
+  const secFills = ['#5e6670', SVG_THEME.light.textSecondary, SVG_THEME.dark.textSecondary];
+  svg.querySelectorAll('text').forEach(t => {
+    const f = t.getAttribute('fill');
+    if (primaryFills.includes(f)) t.setAttribute('fill', c.textPrimary);
+    else if (mutedFills.includes(f)) t.setAttribute('fill', c.textMuted);
+    else if (secFills.includes(f)) t.setAttribute('fill', c.textSecondary);
+  });
+}
+
+function toggleTheme() {
+  const html = document.documentElement;
+  const current = html.getAttribute('data-theme') || 'light';
+  const next = current === 'light' ? 'dark' : 'light';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  updateThemeButton(next);
+  patchSvgTheme(next);
+}
+function updateThemeButton(theme) {
+  document.getElementById('theme-icon').innerHTML = theme === 'dark' ? '&#9788;' : '&#9790;';
+  document.getElementById('theme-label').textContent = theme === 'dark' ? 'Light' : 'Dark';
+}
+function loadTheme() {
+  const saved = localStorage.getItem('theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  updateThemeButton(saved);
+  patchSvgTheme(saved);
+}
+
+loadTheme();
+init();
+</script>
+
+<footer class="site-footer">
+  <span class="footer-text">Capstone Project — Bi-Directional Integration of CrowdStrike IDP & Saviynt</span>
+  <img src="/static/images/northeastern.png" alt="Northeastern Khoury College" class="footer-logo">
+</footer>
+</body>
+</html>

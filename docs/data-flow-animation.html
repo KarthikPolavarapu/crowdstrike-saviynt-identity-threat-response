@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pipeline Flow — CrowdStrike ↔ Saviynt</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #060b18;
+    min-height: 100vh;
+    overflow: hidden;
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  }
+  .canvas { width: 100vw; height: 100vh; position: relative; }
+  .bg-glow { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(120px); opacity: 0.12; }
+  .bg-glow.g1 { width: 500px; height: 500px; background: #e8740c; left: 2%; top: 10%; }
+  .bg-glow.g2 { width: 700px; height: 700px; background: #1b5e20; left: 25%; top: 5%; }
+  .bg-glow.g3 { width: 500px; height: 500px; background: #1565c0; right: 2%; top: 10%; }
+  .bg-glow.g4 { width: 300px; height: 300px; background: #7c4dff; left: 45%; bottom: 5%; }
+  .dot-grid {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(circle, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  svg { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+
+  @keyframes flowRight { to { stroke-dashoffset: -20; } }
+  @keyframes flowLeft  { to { stroke-dashoffset: 20; } }
+  .flow-fwd { stroke-dasharray: 8 5; animation: flowRight 0.5s linear infinite; }
+  .flow-ret { stroke-dasharray: 8 5; animation: flowLeft  0.5s linear infinite; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="bg-glow g1"></div>
+  <div class="bg-glow g2"></div>
+  <div class="bg-glow g3"></div>
+  <div class="bg-glow g4"></div>
+  <div class="dot-grid"></div>
+
+<svg viewBox="-130 0 1520 940" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <!-- Gradients -->
+  <linearGradient id="g-orange" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#dc2626"/></linearGradient>
+  <linearGradient id="g-blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient>
+  <linearGradient id="g-green" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22c55e"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient>
+  <linearGradient id="g-purple" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#ec4899"/></linearGradient>
+  <linearGradient id="g-cyan" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+  <linearGradient id="g-teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#14b8a6"/><stop offset="100%" stop-color="#22c55e"/></linearGradient>
+  <linearGradient id="g-amber" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#f97316"/></linearGradient>
+  <linearGradient id="g-red" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#f97316"/></linearGradient>
+  <linearGradient id="zone-cs" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e8740c" stop-opacity="0.1"/><stop offset="100%" stop-color="#e8740c" stop-opacity="0.02"/></linearGradient>
+  <linearGradient id="zone-il" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22c55e" stop-opacity="0.07"/><stop offset="100%" stop-color="#22c55e" stop-opacity="0.01"/></linearGradient>
+  <linearGradient id="zone-sa" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity="0.1"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02"/></linearGradient>
+  <linearGradient id="card-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f1729" stop-opacity="0.95"/><stop offset="100%" stop-color="#0a0f1e" stop-opacity="0.98"/></linearGradient>
+
+  <!-- Arrow markers -->
+  <marker id="a-o" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#f59e0b"/></marker>
+  <marker id="a-g" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#22c55e"/></marker>
+  <marker id="a-p" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#a855f7"/></marker>
+  <marker id="a-c" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#06b6d4"/></marker>
+  <marker id="a-t" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#14b8a6"/></marker>
+  <marker id="a-am" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#f59e0b"/></marker>
+  <marker id="a-r" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 Z" fill="#ef4444"/></marker>
+
+  <!-- Filters -->
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="card-shadow" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000" flood-opacity="0.4"/></filter>
+</defs>
+
+<!-- ═══════════════ TITLE ═══════════════ -->
+<text x="630" y="42" text-anchor="middle" fill="#e2e8f0" font-size="26" font-weight="800" font-family="Inter" letter-spacing="-0.5">Bi-Directional Integration Pipeline</text>
+<text x="630" y="64" text-anchor="middle" fill="#475569" font-size="12" font-weight="500" font-family="Inter" letter-spacing="3">CROWDSTRIKE IDP  ·  INTEGRATION LAYER  ·  SAVIYNT</text>
+
+<!-- ═══════════════ CROWDSTRIKE ZONE ═══════════════ -->
+<g id="zone-cs">
+  <rect x="30" y="85" width="230" height="530" rx="20" fill="url(#zone-cs)" stroke="rgba(232,116,12,0.25)" stroke-width="1.5"/>
+  <text x="145" y="118" text-anchor="middle" fill="#f59e0b" font-size="16" font-weight="800" font-family="Inter">CrowdStrike IDP</text>
+  <text x="145" y="134" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="500" font-family="Inter">Threat Detection Platform</text>
+
+  <!-- Shield icon -->
+  <g transform="translate(100, 148)">
+    <circle cx="45" cy="45" r="42" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.2)" stroke-width="1"/>
+    <path d="M45,12 L72,24 L72,46 C72,66 45,78 45,78 C45,78 18,66 18,46 L18,24 Z" fill="url(#g-orange)" opacity="0.2" stroke="url(#g-orange)" stroke-width="2"/>
+    <path d="M34,46 L42,54 L58,38" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 3 API sources — each with distinct icon showing WHAT data -->
+  <!-- Alerts API — bell icon -->
+  <g transform="translate(48, 260)">
+    <rect width="180" height="52" rx="12" fill="rgba(15,23,41,0.8)" stroke="rgba(245,158,11,0.15)" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="52" rx="2" fill="url(#g-orange)"/>
+    <circle cx="30" cy="26" r="16" fill="rgba(245,158,11,0.1)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+    <!-- Bell -->
+    <path d="M25,22 Q30,15 35,22 L36,28 H24 Z M27,31 H33" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="54" y="21" fill="#e2e8f0" font-size="11" font-weight="700" font-family="Inter">Alerts v2 API</text>
+    <text x="54" y="35" fill="#64748b" font-size="8.5" font-family="Inter">Severity, technique, timestamps</text>
+  </g>
+
+  <!-- Incidents API — grouped timeline -->
+  <g transform="translate(48, 322)">
+    <rect width="180" height="52" rx="12" fill="rgba(15,23,41,0.8)" stroke="rgba(245,158,11,0.15)" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="52" rx="2" fill="url(#g-orange)"/>
+    <circle cx="30" cy="26" r="16" fill="rgba(245,158,11,0.1)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+    <!-- Stacked docs -->
+    <rect x="22" y="17" width="14" height="10" rx="2" fill="none" stroke="#f59e0b" stroke-width="1.3"/>
+    <rect x="24" y="20" width="14" height="10" rx="2" fill="rgba(245,158,11,0.1)" stroke="#f59e0b" stroke-width="1.3"/>
+    <line x1="27" y1="24" x2="35" y2="24" stroke="#f59e0b" stroke-width="0.8"/>
+    <line x1="27" y1="27" x2="33" y2="27" stroke="#f59e0b" stroke-width="0.8"/>
+    <text x="54" y="21" fill="#e2e8f0" font-size="11" font-weight="700" font-family="Inter">Incidents API</text>
+    <text x="54" y="35" fill="#64748b" font-size="8.5" font-family="Inter">Grouped attack timelines</text>
+  </g>
+
+  <!-- Entity API — person + device -->
+  <g transform="translate(48, 384)">
+    <rect width="180" height="52" rx="12" fill="rgba(15,23,41,0.8)" stroke="rgba(245,158,11,0.15)" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="52" rx="2" fill="url(#g-orange)"/>
+    <circle cx="30" cy="26" r="16" fill="rgba(245,158,11,0.1)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+    <!-- Person -->
+    <circle cx="27" cy="21" r="4" fill="none" stroke="#f59e0b" stroke-width="1.2"/>
+    <path d="M20,32 A7,5 0 0,1 34,32" fill="none" stroke="#f59e0b" stroke-width="1.2"/>
+    <!-- Device -->
+    <rect x="33" y="22" width="7" height="9" rx="1" fill="none" stroke="#f59e0b" stroke-width="1"/>
+    <text x="54" y="21" fill="#e2e8f0" font-size="11" font-weight="700" font-family="Inter">GraphQL Entity API</text>
+    <text x="54" y="35" fill="#64748b" font-size="8.5" font-family="Inter">User identity, device, risk</text>
+  </g>
+
+  <!-- Data format label -->
+  <g transform="translate(48, 456)">
+    <rect width="180" height="40" rx="10" fill="rgba(245,158,11,0.04)" stroke="rgba(245,158,11,0.12)" stroke-width="1"/>
+    <text x="90" y="17" text-anchor="middle" fill="#f59e0b" font-size="9.5" font-weight="700" font-family="Inter">RAW JSON + GRAPHQL</text>
+    <text x="90" y="31" text-anchor="middle" fill="#475569" font-size="8" font-family="Inter">3 different schemas, 50+ fields</text>
+  </g>
+</g>
+
+<!-- ═══════════════ INTEGRATION LAYER ═══════════════ -->
+<g id="zone-il">
+  <rect x="295" y="85" width="640" height="760" rx="20" fill="url(#zone-il)" stroke="rgba(34,197,94,0.18)" stroke-width="1.5" stroke-dasharray="10 6"/>
+  <text x="615" y="118" text-anchor="middle" fill="#22c55e" font-size="16" font-weight="800" font-family="Inter">Integration Layer</text>
+  <text x="615" y="134" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="500" font-family="Inter">Decision Engine & Orchestration</text>
+
+  <!-- ── STEP 1: Ingest & Normalize ── -->
+  <g id="step-1">
+    <rect x="315" y="152" width="290" height="170" rx="16" fill="url(#card-bg)" stroke="rgba(255,255,255,0.06)" stroke-width="1" filter="url(#card-shadow)"/>
+    <rect x="315" y="152" width="290" height="4" rx="16" fill="url(#g-green)" opacity="0.8"/>
+    <rect x="315" y="152" width="290" height="170" rx="16" fill="none" stroke="#22c55e" stroke-width="2" opacity="0" class="card-glow" data-step="1"/>
+    <text x="590" y="172" text-anchor="middle" fill="#22c55e" font-size="20" font-weight="900" opacity="0.12" font-family="Inter">01</text>
+    <text x="460" y="180" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700" font-family="Inter">Ingest &amp; Normalize</text>
+
+    <!-- 3 input items: Alert, Incident, Entity -->
+    <g transform="translate(360, 192)">
+      <!-- Alert -->
+      <circle cx="32" cy="22" r="18" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.2)" stroke-width="1"/>
+      <path d="M27,18 Q32,12 37,18 L38,25 H26 Z" fill="none" stroke="#22c55e" stroke-width="1.3" stroke-linecap="round"/>
+      <text x="32" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Alert</text>
+
+      <!-- Incident -->
+      <circle cx="100" cy="22" r="18" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.2)" stroke-width="1"/>
+      <text x="100" y="27" text-anchor="middle" fill="#22c55e" font-size="15" font-weight="700">!</text>
+      <text x="100" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Incident</text>
+
+      <!-- Entity -->
+      <circle cx="168" cy="22" r="18" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.2)" stroke-width="1"/>
+      <circle cx="168" cy="18" r="5" fill="none" stroke="#22c55e" stroke-width="1.2"/>
+      <path d="M160,30 A8,5 0 0,1 176,30" fill="none" stroke="#22c55e" stroke-width="1.2"/>
+      <text x="168" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Entity</text>
+    </g>
+
+    <!-- Arrow down to output -->
+    <line x1="460" y1="252" x2="460" y2="262" stroke="#22c55e" stroke-width="1" opacity="0.4"/>
+    <text x="460" y="250" text-anchor="middle" fill="#22c55e" font-size="8" font-family="Inter">▼</text>
+
+    <!-- Output: CDM -->
+    <rect x="370" y="260" width="180" height="28" rx="8" fill="rgba(34,197,94,0.06)" stroke="rgba(34,197,94,0.2)" stroke-width="1"/>
+    <text x="460" y="278" text-anchor="middle" fill="#22c55e" font-size="9.5" font-weight="600" font-family="Inter">📄 Canonical Data Model</text>
+
+    <!-- Sub arrows between items -->
+    <path d="M378,214 L390,220" stroke="#22c55e" stroke-width="0.5" opacity="0.3"/>
+    <path d="M445,214 L445,220" stroke="#22c55e" stroke-width="0.5" opacity="0.3"/>
+    <path d="M514,214 L500,220" stroke="#22c55e" stroke-width="0.5" opacity="0.3"/>
+  </g>
+
+  <!-- ── STEP 2: Correlate Identity ── -->
+  <g id="step-2">
+    <rect x="625" y="152" width="290" height="170" rx="16" fill="url(#card-bg)" stroke="rgba(255,255,255,0.06)" stroke-width="1" filter="url(#card-shadow)"/>
+    <rect x="625" y="152" width="290" height="4" rx="16" fill="url(#g-purple)" opacity="0.8"/>
+    <rect x="625" y="152" width="290" height="170" rx="16" fill="none" stroke="#a855f7" stroke-width="2" opacity="0" class="card-glow" data-step="2"/>
+    <text x="900" y="172" text-anchor="middle" fill="#a855f7" font-size="20" font-weight="900" opacity="0.12" font-family="Inter">02</text>
+    <text x="770" y="180" text-anchor="middle" fill="#a855f7" font-size="13" font-weight="700" font-family="Inter">Correlate Identity</text>
+
+    <!-- 5 correlation paths shown as small badges -->
+    <g transform="translate(634, 192)">
+      <!-- UPN -->
+      <circle cx="28" cy="20" r="16" fill="rgba(168,85,247,0.08)" stroke="rgba(168,85,247,0.2)" stroke-width="1"/>
+      <text x="28" y="24" text-anchor="middle" fill="#a855f7" font-size="10" font-weight="700">@</text>
+      <text x="28" y="48" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-family="Inter">UPN</text>
+
+      <!-- Email -->
+      <circle cx="82" cy="20" r="16" fill="rgba(168,85,247,0.08)" stroke="rgba(168,85,247,0.2)" stroke-width="1"/>
+      <rect x="74" y="16" width="16" height="10" rx="2" fill="none" stroke="#a855f7" stroke-width="1"/>
+      <path d="M74,16 L82,22 L90,16" fill="none" stroke="#a855f7" stroke-width="0.8"/>
+      <text x="82" y="48" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-family="Inter">Email</text>
+
+      <!-- Employee ID -->
+      <circle cx="136" cy="20" r="16" fill="rgba(168,85,247,0.08)" stroke="rgba(168,85,247,0.2)" stroke-width="1"/>
+      <text x="136" y="24" text-anchor="middle" fill="#a855f7" font-size="8" font-weight="700">ID</text>
+      <text x="136" y="48" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-family="Inter">EmpID</text>
+
+      <!-- Display Name -->
+      <circle cx="190" cy="20" r="16" fill="rgba(168,85,247,0.08)" stroke="rgba(168,85,247,0.2)" stroke-width="1"/>
+      <circle cx="190" cy="16" r="4" fill="none" stroke="#a855f7" stroke-width="1"/>
+      <path d="M184,26 A6,4 0 0,1 196,26" fill="none" stroke="#a855f7" stroke-width="1"/>
+      <text x="190" y="48" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-family="Inter">Name</text>
+
+      <!-- Manual -->
+      <circle cx="244" cy="20" r="16" fill="rgba(168,85,247,0.08)" stroke="rgba(168,85,247,0.2)" stroke-width="1"/>
+      <rect x="237" y="13" width="14" height="14" rx="2" fill="none" stroke="#a855f7" stroke-width="1"/>
+      <path d="M240,20 L243,23 L250,16" fill="none" stroke="#a855f7" stroke-width="1" stroke-linecap="round"/>
+      <text x="244" y="48" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-family="Inter">Map</text>
+    </g>
+
+    <text x="770" y="253" text-anchor="middle" fill="#a855f7" font-size="8" font-family="Inter">▼ 5-path cascade (first match wins)</text>
+
+    <!-- Output: Matched user -->
+    <rect x="680" y="260" width="180" height="28" rx="8" fill="rgba(168,85,247,0.06)" stroke="rgba(168,85,247,0.2)" stroke-width="1"/>
+    <text x="770" y="278" text-anchor="middle" fill="#a855f7" font-size="9.5" font-weight="600" font-family="Inter">👤 Saviynt User (HIGH conf.)</text>
+  </g>
+
+  <!-- ── STEP 3: Enrich with Context ── -->
+  <g id="step-3">
+    <rect x="315" y="342" width="290" height="170" rx="16" fill="url(#card-bg)" stroke="rgba(255,255,255,0.06)" stroke-width="1" filter="url(#card-shadow)"/>
+    <rect x="315" y="342" width="290" height="4" rx="16" fill="url(#g-cyan)" opacity="0.8"/>
+    <rect x="315" y="342" width="290" height="170" rx="16" fill="none" stroke="#06b6d4" stroke-width="2" opacity="0" class="card-glow" data-step="3"/>
+    <text x="590" y="362" text-anchor="middle" fill="#06b6d4" font-size="20" font-weight="900" opacity="0.12" font-family="Inter">03</text>
+    <text x="460" y="370" text-anchor="middle" fill="#06b6d4" font-size="13" font-weight="700" font-family="Inter">Enrich with Context</text>
+    <text x="460" y="384" text-anchor="middle" fill="#475569" font-size="9" font-family="Inter">Pulled from Saviynt REST APIs</text>
+
+    <!-- 4 enrichment items -->
+    <g transform="translate(326, 394)">
+      <!-- Roles -->
+      <circle cx="32" cy="22" r="18" fill="rgba(6,182,212,0.08)" stroke="rgba(6,182,212,0.2)" stroke-width="1"/>
+      <path d="M26,18 L38,18 M26,22 L38,22 M26,26 L34,26" fill="none" stroke="#06b6d4" stroke-width="1.2" stroke-linecap="round"/>
+      <text x="32" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Roles</text>
+
+      <!-- Accounts -->
+      <circle cx="100" cy="22" r="18" fill="rgba(6,182,212,0.08)" stroke="rgba(6,182,212,0.2)" stroke-width="1"/>
+      <circle cx="96" cy="18" r="4" fill="none" stroke="#06b6d4" stroke-width="1"/>
+      <circle cx="104" cy="18" r="4" fill="none" stroke="#06b6d4" stroke-width="1"/>
+      <path d="M88,30 A12,5 0 0,1 112,30" fill="none" stroke="#06b6d4" stroke-width="1"/>
+      <text x="100" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Accounts</text>
+
+      <!-- Entitlements -->
+      <circle cx="168" cy="22" r="18" fill="rgba(6,182,212,0.08)" stroke="rgba(6,182,212,0.2)" stroke-width="1"/>
+      <path d="M162,16 L168,22 L174,16 M162,22 L168,28 L174,22" fill="none" stroke="#06b6d4" stroke-width="1.2" stroke-linecap="round"/>
+      <text x="168" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Entitlements</text>
+
+      <!-- Risk History -->
+      <circle cx="236" cy="22" r="18" fill="rgba(6,182,212,0.08)" stroke="rgba(6,182,212,0.2)" stroke-width="1"/>
+      <path d="M228,28 L232,22 L236,26 L240,18 L244,24" fill="none" stroke="#06b6d4" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="236" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">History</text>
+    </g>
+
+    <!-- Output -->
+    <rect x="340" y="460" width="250" height="28" rx="8" fill="rgba(6,182,212,0.06)" stroke="rgba(6,182,212,0.2)" stroke-width="1"/>
+    <text x="465" y="478" text-anchor="middle" fill="#06b6d4" font-size="9.5" font-weight="600" font-family="Inter">🔍 Full Identity Profile Built</text>
+  </g>
+
+  <!-- ── STEP 4: Assess Risk Score ── -->
+  <g id="step-4">
+    <rect x="625" y="342" width="290" height="170" rx="16" fill="url(#card-bg)" stroke="rgba(255,255,255,0.06)" stroke-width="1" filter="url(#card-shadow)"/>
+    <rect x="625" y="342" width="290" height="4" rx="16" fill="url(#g-teal)" opacity="0.8"/>
+    <rect x="625" y="342" width="290" height="170" rx="16" fill="none" stroke="#14b8a6" stroke-width="2" opacity="0" class="card-glow" data-step="4"/>
+    <text x="900" y="362" text-anchor="middle" fill="#14b8a6" font-size="20" font-weight="900" opacity="0.12" font-family="Inter">04</text>
+    <text x="770" y="370" text-anchor="middle" fill="#14b8a6" font-size="13" font-weight="700" font-family="Inter">Assess Risk Score</text>
+    <text x="770" y="384" text-anchor="middle" fill="#475569" font-size="9" font-family="Inter">6 weighted components → composite</text>
+
+    <!-- 3 key components shown -->
+    <g transform="translate(636, 394)">
+      <!-- Severity -->
+      <circle cx="32" cy="22" r="18" fill="rgba(20,184,166,0.08)" stroke="rgba(20,184,166,0.2)" stroke-width="1"/>
+      <path d="M26,30 L32,14 L38,30 Z" fill="none" stroke="#14b8a6" stroke-width="1.3"/>
+      <text x="32" y="24" text-anchor="middle" fill="#14b8a6" font-size="8" font-weight="700">!</text>
+      <text x="32" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Severity</text>
+
+      <!-- Privilege Level -->
+      <circle cx="100" cy="22" r="18" fill="rgba(20,184,166,0.08)" stroke="rgba(20,184,166,0.2)" stroke-width="1"/>
+      <path d="M94,26 L100,14 L106,26 Z" fill="none" stroke="#f59e0b" stroke-width="1.3"/>
+      <circle cx="100" cy="22" r="3" fill="#f59e0b" opacity="0.6"/>
+      <text x="100" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Privilege</text>
+
+      <!-- Blast Radius -->
+      <circle cx="168" cy="22" r="18" fill="rgba(20,184,166,0.08)" stroke="rgba(20,184,166,0.2)" stroke-width="1"/>
+      <circle cx="168" cy="22" r="5" fill="rgba(239,68,68,0.2)" stroke="#ef4444" stroke-width="1"/>
+      <circle cx="168" cy="22" r="10" fill="none" stroke="#ef4444" stroke-width="0.7" opacity="0.4"/>
+      <text x="168" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Blast Radius</text>
+
+      <!-- +3 more label -->
+      <text x="236" y="26" text-anchor="middle" fill="#475569" font-size="9" font-weight="600" font-family="Inter">+3 more</text>
+      <text x="236" y="40" text-anchor="middle" fill="#475569" font-size="7.5" font-family="Inter">scope, history,</text>
+      <text x="236" y="50" text-anchor="middle" fill="#475569" font-size="7.5" font-family="Inter">active threats</text>
+    </g>
+
+    <!-- Output: Score -->
+    <rect x="680" y="460" width="180" height="28" rx="8" fill="rgba(239,68,68,0.08)" stroke="rgba(239,68,68,0.25)" stroke-width="1"/>
+    <text x="770" y="478" text-anchor="middle" fill="#14b8a6" font-size="10" font-weight="700" font-family="Inter">🎯 Composite Score (0–100)</text>
+  </g>
+
+  <!-- ── STEP 5: Rules & Guardrails ── -->
+  <g id="step-5">
+    <rect x="315" y="532" width="290" height="170" rx="16" fill="url(#card-bg)" stroke="rgba(255,255,255,0.06)" stroke-width="1" filter="url(#card-shadow)"/>
+    <rect x="315" y="532" width="290" height="4" rx="16" fill="url(#g-amber)" opacity="0.8"/>
+    <rect x="315" y="532" width="290" height="170" rx="16" fill="none" stroke="#f59e0b" stroke-width="2" opacity="0" class="card-glow" data-step="5"/>
+    <text x="590" y="552" text-anchor="middle" fill="#f59e0b" font-size="20" font-weight="900" opacity="0.12" font-family="Inter">05</text>
+    <text x="460" y="560" text-anchor="middle" fill="#f59e0b" font-size="13" font-weight="700" font-family="Inter">Rules &amp; Guardrails</text>
+    <text x="460" y="574" text-anchor="middle" fill="#475569" font-size="9" font-family="Inter">First-match-wins + safety checks</text>
+
+    <!-- Two main components -->
+    <g transform="translate(330, 584)">
+      <!-- 12 Policy Rules -->
+      <rect x="0" y="0" width="120" height="52" rx="10" fill="rgba(245,158,11,0.05)" stroke="rgba(245,158,11,0.15)" stroke-width="1"/>
+      <rect x="10" y="10" width="14" height="18" rx="2" fill="none" stroke="#f59e0b" stroke-width="1.2"/>
+      <path d="M14,16 L17,19 L22,14" fill="none" stroke="#22c55e" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="14" y1="23" x2="22" y2="23" stroke="#f59e0b" stroke-width="0.8"/>
+      <text x="32" y="18" fill="#e2e8f0" font-size="10" font-weight="600" font-family="Inter">12 Rules</text>
+      <text x="32" y="30" fill="#64748b" font-size="8" font-family="Inter">R-01 to R-12</text>
+      <text x="60" y="46" text-anchor="middle" fill="#f59e0b" font-size="8" font-weight="600" font-family="Inter">First match wins</text>
+
+      <!-- 8 Guardrails -->
+      <rect x="140" y="0" width="120" height="52" rx="10" fill="rgba(245,158,11,0.05)" stroke="rgba(245,158,11,0.15)" stroke-width="1"/>
+      <path d="M158,8 L165,11 L165,20 C165,26 158,29 158,29 C158,29 151,26 151,20 L151,11 Z" fill="none" stroke="#22c55e" stroke-width="1.2"/>
+      <text x="172" y="18" fill="#e2e8f0" font-size="10" font-weight="600" font-family="Inter">8 Guards</text>
+      <text x="172" y="30" fill="#64748b" font-size="8" font-family="Inter">Safety gates</text>
+      <text x="200" y="46" text-anchor="middle" fill="#22c55e" font-size="8" font-weight="600" font-family="Inter">All passed ✓</text>
+    </g>
+
+    <!-- Output: Tier -->
+    <rect x="370" y="652" width="180" height="28" rx="8" fill="rgba(239,68,68,0.1)" stroke="rgba(239,68,68,0.3)" stroke-width="1"/>
+    <text x="460" y="670" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="700" font-family="Inter">🏷️ Tier Assigned (T1 – T4)</text>
+  </g>
+
+  <!-- ── STEP 6: Execute Response ── -->
+  <g id="step-6">
+    <rect x="625" y="532" width="290" height="170" rx="16" fill="url(#card-bg)" stroke="rgba(255,255,255,0.06)" stroke-width="1" filter="url(#card-shadow)"/>
+    <rect x="625" y="532" width="290" height="4" rx="16" fill="url(#g-red)" opacity="0.8"/>
+    <rect x="625" y="532" width="290" height="170" rx="16" fill="none" stroke="#ef4444" stroke-width="2" opacity="0" class="card-glow" data-step="6"/>
+    <text x="900" y="552" text-anchor="middle" fill="#ef4444" font-size="20" font-weight="900" opacity="0.12" font-family="Inter">06</text>
+    <text x="770" y="560" text-anchor="middle" fill="#ef4444" font-size="13" font-weight="700" font-family="Inter">Execute Response</text>
+    <text x="770" y="574" text-anchor="middle" fill="#475569" font-size="9" font-family="Inter">Automated actions via Saviynt APIs</text>
+
+    <!-- 3 concrete actions -->
+    <g transform="translate(650, 584)">
+      <!-- Suspend -->
+      <circle cx="40" cy="22" r="18" fill="rgba(239,68,68,0.08)" stroke="rgba(239,68,68,0.2)" stroke-width="1"/>
+      <line x1="33" y1="15" x2="47" y2="29" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+      <line x1="47" y1="15" x2="33" y2="29" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+      <text x="40" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Suspend</text>
+
+      <!-- Revoke -->
+      <circle cx="120" cy="22" r="18" fill="rgba(239,68,68,0.08)" stroke="rgba(239,68,68,0.2)" stroke-width="1"/>
+      <path d="M113,22 L120,15 L127,22 M113,22 L120,29 L127,22" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/>
+      <text x="120" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Revoke</text>
+
+      <!-- Reset Password -->
+      <circle cx="200" cy="22" r="18" fill="rgba(239,68,68,0.08)" stroke="rgba(239,68,68,0.2)" stroke-width="1"/>
+      <rect x="192" y="18" width="12" height="9" rx="2" fill="none" stroke="#ef4444" stroke-width="1.2"/>
+      <path d="M196,18 L196,15 A4,4 0 0,1 204,15 L204,18" fill="none" stroke="#ef4444" stroke-width="1.2"/>
+      <circle cx="198" cy="22" r="1" fill="#ef4444"/>
+      <text x="200" y="52" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Reset Pwd</text>
+    </g>
+
+    <!-- Output: Actions sent -->
+    <rect x="680" y="652" width="180" height="28" rx="8" fill="rgba(239,68,68,0.06)" stroke="rgba(239,68,68,0.2)" stroke-width="1"/>
+    <text x="770" y="670" text-anchor="middle" fill="#ef4444" font-size="9.5" font-weight="600" font-family="Inter">⚡ Actions → Saviynt</text>
+  </g>
+
+  <!-- ── CLOSE LOOP ── -->
+  <g id="step-loop">
+    <rect x="375" y="726" width="480" height="58" rx="16" fill="url(#card-bg)" stroke="rgba(34,197,94,0.15)" stroke-width="1" filter="url(#card-shadow)"/>
+    <rect x="375" y="726" width="480" height="4" rx="16" fill="url(#g-green)" opacity="0.6"/>
+    <rect x="375" y="726" width="480" height="58" rx="16" fill="none" stroke="#22c55e" stroke-width="2" opacity="0" class="card-glow" data-step="loop"/>
+    <circle cx="416" cy="758" r="18" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.2)" stroke-width="1.5"/>
+    <path d="M409,758 A9,9 0 1,1 422,753" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round"/>
+    <path d="M420,748 L423,754 L417,754 Z" fill="#22c55e"/>
+    <text x="444" y="753" fill="#e2e8f0" font-size="13" font-weight="700" font-family="Inter">Close the Loop</text>
+    <text x="444" y="769" fill="#64748b" font-size="9.5" font-family="Inter">Tag CrowdStrike detections · Update incidents · Write audit trail</text>
+  </g>
+</g>
+
+<!-- ═══════════════ SAVIYNT ZONE ═══════════════ -->
+<g id="zone-sa">
+  <rect x="970" y="85" width="230" height="580" rx="20" fill="url(#zone-sa)" stroke="rgba(59,130,246,0.25)" stroke-width="1.5"/>
+  <text x="1085" y="118" text-anchor="middle" fill="#3b82f6" font-size="16" font-weight="800" font-family="Inter">Saviynt</text>
+  <text x="1085" y="134" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="500" font-family="Inter">Identity Governance Platform</text>
+
+  <!-- Lock icon -->
+  <g transform="translate(1040, 148)">
+    <circle cx="45" cy="45" r="42" fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.2)" stroke-width="1"/>
+    <rect x="24" y="40" width="42" height="32" rx="7" fill="rgba(59,130,246,0.15)" stroke="url(#g-blue)" stroke-width="2"/>
+    <path d="M32,40 L32,30 A13,13 0 0,1 58,30 L58,40" fill="none" stroke="#3b82f6" stroke-width="2.5"/>
+    <circle cx="45" cy="53" r="4" fill="#3b82f6"/>
+    <line x1="45" y1="57" x2="45" y2="64" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- What Saviynt receives and does -->
+  <g transform="translate(987, 280)">
+    <rect width="196" height="44" rx="12" fill="rgba(15,23,41,0.8)" stroke="rgba(59,130,246,0.15)" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="44" rx="2" fill="url(#g-blue)"/>
+    <circle cx="26" cy="22" r="12" fill="rgba(59,130,246,0.1)" stroke="rgba(59,130,246,0.3)" stroke-width="1"/>
+    <circle cx="26" cy="18" r="4" fill="none" stroke="#3b82f6" stroke-width="1.2"/>
+    <path d="M19,28 A7,4 0 0,1 33,28" fill="none" stroke="#3b82f6" stroke-width="1.2"/>
+    <text x="46" y="18" fill="#e2e8f0" font-size="10.5" font-weight="700" font-family="Inter">User Identified</text>
+    <text x="46" y="31" fill="#64748b" font-size="8.5" font-family="Inter">Saviynt username resolved</text>
+  </g>
+
+  <g transform="translate(987, 334)">
+    <rect width="196" height="44" rx="12" fill="rgba(15,23,41,0.8)" stroke="rgba(239,68,68,0.15)" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="44" rx="2" fill="url(#g-red)"/>
+    <circle cx="26" cy="22" r="12" fill="rgba(239,68,68,0.1)" stroke="rgba(239,68,68,0.3)" stroke-width="1"/>
+    <line x1="20" y1="16" x2="32" y2="28" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round"/>
+    <line x1="32" y1="16" x2="20" y2="28" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="46" y="18" fill="#e2e8f0" font-size="10.5" font-weight="700" font-family="Inter">Accounts Suspended</text>
+    <text x="46" y="31" fill="#64748b" font-size="8.5" font-family="Inter">All linked accounts disabled</text>
+  </g>
+
+  <g transform="translate(987, 388)">
+    <rect width="196" height="44" rx="12" fill="rgba(15,23,41,0.8)" stroke="rgba(239,68,68,0.15)" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="44" rx="2" fill="url(#g-red)"/>
+    <circle cx="26" cy="22" r="12" fill="rgba(239,68,68,0.1)" stroke="rgba(239,68,68,0.3)" stroke-width="1"/>
+    <path d="M20,16 L26,22 L32,16 M20,28 L26,22 L32,28" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="46" y="18" fill="#e2e8f0" font-size="10.5" font-weight="700" font-family="Inter">Entitlements Revoked</text>
+    <text x="46" y="31" fill="#64748b" font-size="8.5" font-family="Inter">High-risk roles removed</text>
+  </g>
+
+  <g transform="translate(987, 442)">
+    <rect width="196" height="44" rx="12" fill="rgba(15,23,41,0.8)" stroke="rgba(245,158,11,0.15)" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="44" rx="2" fill="url(#g-amber)"/>
+    <circle cx="26" cy="22" r="12" fill="rgba(245,158,11,0.1)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+    <rect x="19" y="18" width="10" height="8" rx="2" fill="none" stroke="#f59e0b" stroke-width="1"/>
+    <path d="M22,18 L22,15 A4,4 0 0,1 30,15 L30,18" fill="none" stroke="#f59e0b" stroke-width="1"/>
+    <text x="46" y="18" fill="#e2e8f0" font-size="10.5" font-weight="700" font-family="Inter">Password Reset</text>
+    <text x="46" y="31" fill="#64748b" font-size="8.5" font-family="Inter">Credential rotation forced</text>
+  </g>
+
+  <g transform="translate(987, 496)">
+    <rect width="196" height="44" rx="12" fill="rgba(15,23,41,0.8)" stroke="rgba(34,197,94,0.15)" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="44" rx="2" fill="url(#g-green)"/>
+    <circle cx="26" cy="22" r="12" fill="rgba(34,197,94,0.1)" stroke="rgba(34,197,94,0.3)" stroke-width="1"/>
+    <rect x="19" y="14" width="14" height="14" rx="2" fill="none" stroke="#22c55e" stroke-width="1"/>
+    <line x1="22" y1="19" x2="30" y2="19" stroke="#22c55e" stroke-width="0.8"/>
+    <line x1="22" y1="22" x2="30" y2="22" stroke="#22c55e" stroke-width="0.8"/>
+    <line x1="22" y1="25" x2="28" y2="25" stroke="#22c55e" stroke-width="0.8"/>
+    <text x="46" y="18" fill="#e2e8f0" font-size="10.5" font-weight="700" font-family="Inter">Audit Trail</text>
+    <text x="46" y="31" fill="#64748b" font-size="8.5" font-family="Inter">Complete action log written</text>
+  </g>
+
+  <g transform="translate(987, 556)">
+    <rect width="196" height="34" rx="10" fill="rgba(59,130,246,0.04)" stroke="rgba(59,130,246,0.12)" stroke-width="1"/>
+    <text x="98" y="15" text-anchor="middle" fill="#3b82f6" font-size="9" font-weight="700" font-family="Inter">21 CONNECTED ENDPOINTS</text>
+    <text x="98" y="27" text-anchor="middle" fill="#475569" font-size="8" font-family="Inter">AD · SAP · ServiceNow · Workday · AWS</text>
+  </g>
+</g>
+
+<!-- ═══════════════ FLOW ARROWS ═══════════════ -->
+<!-- CS → Step 1 -->
+<path d="M 260 350 L 300 350 L 300 237 L 315 237" fill="none" stroke="#f59e0b" stroke-width="2" class="flow-fwd" marker-end="url(#a-o)" opacity="0.55"/>
+<!-- Step 1 → Step 2 -->
+<line x1="605" y1="237" x2="625" y2="237" fill="none" stroke="#22c55e" stroke-width="2" class="flow-fwd" marker-end="url(#a-g)" opacity="0.5"/>
+<!-- Step 2 → Step 3: route through row gap -->
+<path d="M 770 322 L 770 332 L 460 332 L 460 342" fill="none" stroke="#a855f7" stroke-width="2" class="flow-fwd" marker-end="url(#a-p)" opacity="0.5"/>
+<!-- Step 3 → Step 4 -->
+<line x1="605" y1="427" x2="625" y2="427" fill="none" stroke="#06b6d4" stroke-width="2" class="flow-fwd" marker-end="url(#a-c)" opacity="0.5"/>
+<!-- Step 4 → Step 5: route through row gap -->
+<path d="M 770 512 L 770 522 L 460 522 L 460 532" fill="none" stroke="#14b8a6" stroke-width="2" class="flow-fwd" marker-end="url(#a-t)" opacity="0.5"/>
+<!-- Step 5 → Step 6 -->
+<line x1="605" y1="617" x2="625" y2="617" fill="none" stroke="#f59e0b" stroke-width="2" class="flow-fwd" marker-end="url(#a-am)" opacity="0.5"/>
+<!-- Step 6 → Saviynt -->
+<path d="M 915 617 L 950 617 L 950 420 L 970 420" fill="none" stroke="#ef4444" stroke-width="2" class="flow-fwd" marker-end="url(#a-r)" opacity="0.55"/>
+<!-- Saviynt → Close Loop -->
+<path d="M 1085 665 L 1085 690 L 870 690 L 870 755 L 855 755" fill="none" stroke="#22c55e" stroke-width="2" class="flow-ret" marker-end="url(#a-g)" opacity="0.4"/>
+<!-- Close Loop → CS -->
+<path d="M 375 755 L 310 755 L 310 520 L 260 520" fill="none" stroke="#22c55e" stroke-width="2" class="flow-ret" marker-end="url(#a-g)" opacity="0.4"/>
+
+<!-- ═══════════════ SIGNAL DOT ═══════════════ -->
+<circle r="0" fill="#f59e0b" opacity="0" id="dot" filter="url(#glow)"/>
+<circle r="0" fill="#f59e0b" opacity="0" id="trail1"/>
+<circle r="0" fill="#f59e0b" opacity="0" id="trail2"/>
+<circle r="0" fill="#f59e0b" opacity="0" id="trail3"/>
+
+<!-- ═══════════════ STATUS BAR ═══════════════ -->
+<g id="status-bar">
+  <rect x="360" y="810" width="530" height="52" rx="16" fill="rgba(15,23,41,0.9)" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+  <rect x="360" y="810" width="530" height="3" rx="16" fill="url(#g-green)" opacity="0.4"/>
+  <circle cx="390" cy="836" r="6" fill="#f59e0b" id="s-dot">
+    <animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/>
+  </circle>
+  <text x="408" y="832" fill="#e2e8f0" font-size="12.5" font-weight="700" font-family="Inter" id="s-text">Initializing pipeline...</text>
+  <text x="408" y="848" fill="#475569" font-size="9.5" font-weight="400" font-family="Inter" id="s-sub"></text>
+</g>
+
+<!-- ═══════════════ USE CASES ═══════════════ -->
+<g transform="translate(30, 630)">
+  <text x="0" y="0" fill="#475569" font-size="8.5" font-weight="700" font-family="Inter" letter-spacing="1.5">USE CASES</text>
+
+  <!-- UC1 -->
+  <rect x="0" y="12" width="220" height="30" rx="8" fill="rgba(239,68,68,0.06)" stroke="rgba(239,68,68,0.18)" stroke-width="1"/>
+  <rect x="0" y="12" width="3" height="30" rx="2" fill="#ef4444"/>
+  <text x="12" y="27" fill="#ef4444" font-size="8.5" font-weight="700" font-family="Inter">UC1</text>
+  <text x="38" y="27" fill="#94a3b8" font-size="8.5" font-family="Inter">Compromised Creds → Suspend</text>
+  <text x="206" y="27" fill="#ef4444" font-size="7.5" font-weight="600" font-family="Inter" text-anchor="end">&lt; 5 min</text>
+
+  <!-- UC2 -->
+  <rect x="0" y="48" width="220" height="30" rx="8" fill="rgba(245,158,11,0.06)" stroke="rgba(245,158,11,0.18)" stroke-width="1"/>
+  <rect x="0" y="48" width="3" height="30" rx="2" fill="#f59e0b"/>
+  <text x="12" y="63" fill="#f59e0b" font-size="8.5" font-weight="700" font-family="Inter">UC2</text>
+  <text x="38" y="63" fill="#94a3b8" font-size="8.5" font-family="Inter">Priv. Abuse → Revoke Admin</text>
+  <text x="206" y="63" fill="#f59e0b" font-size="7.5" font-weight="600" font-family="Inter" text-anchor="end">&lt; 15 min</text>
+
+  <!-- UC3 -->
+  <rect x="0" y="84" width="220" height="30" rx="8" fill="rgba(234,179,8,0.06)" stroke="rgba(234,179,8,0.18)" stroke-width="1"/>
+  <rect x="0" y="84" width="3" height="30" rx="2" fill="#eab308"/>
+  <text x="12" y="99" fill="#eab308" font-size="8.5" font-weight="700" font-family="Inter">UC3</text>
+  <text x="38" y="99" fill="#94a3b8" font-size="8.5" font-family="Inter">Risk-Based → Dynamic MFA</text>
+  <text x="206" y="99" fill="#eab308" font-size="7.5" font-weight="600" font-family="Inter" text-anchor="end">&lt; 1 hr</text>
+
+  <!-- UC4 -->
+  <rect x="0" y="120" width="220" height="30" rx="8" fill="rgba(59,130,246,0.06)" stroke="rgba(59,130,246,0.18)" stroke-width="1"/>
+  <rect x="0" y="120" width="3" height="30" rx="2" fill="#3b82f6"/>
+  <text x="12" y="135" fill="#3b82f6" font-size="8.5" font-weight="700" font-family="Inter">UC4</text>
+  <text x="38" y="135" fill="#94a3b8" font-size="8.5" font-family="Inter">Enriched Access Certification</text>
+  <text x="206" y="135" fill="#3b82f6" font-size="7.5" font-weight="600" font-family="Inter" text-anchor="end">Pre-review</text>
+</g>
+
+<!-- Tier badges -->
+<g transform="translate(1220, 810)">
+  <text x="0" y="0" fill="#475569" font-size="8.5" font-weight="700" font-family="Inter" letter-spacing="1.5">RESPONSE TIERS</text>
+  <rect x="0" y="10" width="36" height="16" rx="5" fill="rgba(239,68,68,0.15)" stroke="rgba(239,68,68,0.3)" stroke-width="1"/>
+  <text x="18" y="22" text-anchor="middle" fill="#ef4444" font-size="8.5" font-weight="700" font-family="Inter">T1</text>
+  <rect x="42" y="10" width="36" height="16" rx="5" fill="rgba(245,158,11,0.15)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+  <text x="60" y="22" text-anchor="middle" fill="#f59e0b" font-size="8.5" font-weight="700" font-family="Inter">T2</text>
+  <rect x="84" y="10" width="36" height="16" rx="5" fill="rgba(234,179,8,0.15)" stroke="rgba(234,179,8,0.3)" stroke-width="1"/>
+  <text x="102" y="22" text-anchor="middle" fill="#eab308" font-size="8.5" font-weight="700" font-family="Inter">T3</text>
+  <rect x="126" y="10" width="36" height="16" rx="5" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)" stroke-width="1"/>
+  <text x="144" y="22" text-anchor="middle" fill="#3b82f6" font-size="8.5" font-weight="700" font-family="Inter">T4</text>
+  <text x="18" y="38" text-anchor="middle" fill="#64748b" font-size="7" font-family="Inter">&lt; 30s</text>
+  <text x="60" y="38" text-anchor="middle" fill="#64748b" font-size="7" font-family="Inter">&lt; 2m</text>
+  <text x="102" y="38" text-anchor="middle" fill="#64748b" font-size="7" font-family="Inter">&lt; 10m</text>
+  <text x="144" y="38" text-anchor="middle" fill="#64748b" font-size="7" font-family="Inter">&lt; 30m</text>
+  <text x="18" y="48" text-anchor="middle" fill="#475569" font-size="6.5" font-family="Inter">Lockout</text>
+  <text x="60" y="48" text-anchor="middle" fill="#475569" font-size="6.5" font-family="Inter">Targeted</text>
+  <text x="102" y="48" text-anchor="middle" fill="#475569" font-size="6.5" font-family="Inter">Governed</text>
+  <text x="144" y="48" text-anchor="middle" fill="#475569" font-size="6.5" font-family="Inter">Enrich</text>
+</g>
+
+</svg>
+</div>
+
+<script>
+const waypoints = [
+  { x: 145, y: 380, dur: 0,    color: '#f59e0b', step: null,   text: 'Alert Detected', sub: 'CrowdStrike identifies an identity threat via detection APIs' },
+  { x: 460, y: 237, dur: 1000, color: '#22c55e', step: '1',    text: 'Step 1 — Ingest & Normalize', sub: 'Alert + Incident + Entity → unified Canonical Data Model' },
+  { x: 770, y: 237, dur: 700,  color: '#a855f7', step: '2',    text: 'Step 2 — Correlate Identity', sub: '5-path cascade: UPN → Email → EmpID → Name → Manual Map' },
+  { x: 460, y: 427, dur: 800,  color: '#06b6d4', step: '3',    text: 'Step 3 — Enrich with Context', sub: 'Roles + Accounts + Entitlements + History pulled from Saviynt' },
+  { x: 770, y: 427, dur: 700,  color: '#14b8a6', step: '4',    text: 'Step 4 — Assess Risk Score', sub: '6 weighted components → Composite Score (0–100)' },
+  { x: 460, y: 617, dur: 800,  color: '#f59e0b', step: '5',    text: 'Step 5 — Rules & Guardrails', sub: 'First-match policy rule applied · 8 guardrails validated' },
+  { x: 770, y: 617, dur: 700,  color: '#ef4444', step: '6',    text: 'Step 6 — Execute Response', sub: 'Tier-appropriate actions dispatched to Saviynt REST APIs' },
+  { x: 1085, y: 420, dur: 900, color: '#3b82f6', step: null,   text: 'Executing in Saviynt', sub: 'Actions executed across 21 connected endpoints' },
+  { x: 615, y: 755, dur: 900,  color: '#22c55e', step: 'loop', text: 'Closing the Loop', sub: 'Tag detections + Update incident status + Write audit trail' },
+  { x: 145, y: 520, dur: 1000, color: '#22c55e', step: null,   text: 'Pipeline Complete ✓', sub: 'Threat detected → Scored → Tier assigned → Response executed → Loop closed' },
+];
+
+const dot = document.getElementById('dot');
+const trail1 = document.getElementById('trail1');
+const trail2 = document.getElementById('trail2');
+const trail3 = document.getElementById('trail3');
+const sText = document.getElementById('s-text');
+const sSub = document.getElementById('s-sub');
+const sDot = document.getElementById('s-dot');
+const glows = document.querySelectorAll('.card-glow');
+
+function setPos(el, x, y) { el.setAttribute('cx', x); el.setAttribute('cy', y); }
+function setColor(el, c) { el.setAttribute('fill', c); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function highlightStep(step) {
+  glows.forEach(g => {
+    g.setAttribute('opacity', step && g.dataset.step === step ? '0.9' : '0');
+  });
+}
+
+let trailHistory = [];
+function updateTrail(x, y, color) {
+  trailHistory.unshift({ x, y, color });
+  if (trailHistory.length > 4) trailHistory.pop();
+  [trail1, trail2, trail3].forEach((t, i) => {
+    const h = trailHistory[i + 1];
+    if (h) {
+      setPos(t, h.x, h.y); setColor(t, h.color);
+      t.setAttribute('r', String(Math.max(2, 8 - (i+1)*2)));
+      t.setAttribute('opacity', String(0.3 - i*0.1));
+    }
+  });
+}
+
+function animateMove(fromX, fromY, toX, toY, color, dur) {
+  return new Promise(resolve => {
+    const start = performance.now();
+    function tick(now) {
+      const t = Math.min((now - start) / dur, 1);
+      const e = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+      const cx = fromX + (toX - fromX) * e;
+      const cy = fromY + (toY - fromY) * e;
+      setPos(dot, cx, cy); setColor(dot, color);
+      updateTrail(cx, cy, color);
+      if (t < 1) requestAnimationFrame(tick); else resolve();
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+async function cycle() {
+  trailHistory = [];
+  [trail1, trail2, trail3].forEach(t => { t.setAttribute('opacity', '0'); t.setAttribute('r', '0'); });
+  dot.setAttribute('opacity', '1'); dot.setAttribute('r', '9');
+
+  let px = waypoints[0].x, py = waypoints[0].y;
+  setPos(dot, px, py); setColor(dot, waypoints[0].color); setColor(sDot, waypoints[0].color);
+  sText.textContent = waypoints[0].text; sSub.textContent = waypoints[0].sub;
+  highlightStep(waypoints[0].step);
+  await sleep(1200);
+
+  for (let i = 1; i < waypoints.length; i++) {
+    const w = waypoints[i];
+    setColor(sDot, w.color); sText.textContent = w.text; sSub.textContent = w.sub;
+    highlightStep(w.step);
+    await animateMove(px, py, w.x, w.y, w.color, w.dur);
+    px = w.x; py = w.y;
+    await sleep(900);
+  }
+
+  await sleep(3000);
+  dot.setAttribute('opacity', '0');
+  [trail1, trail2, trail3].forEach(t => t.setAttribute('opacity', '0'));
+  highlightStep(null);
+  sText.textContent = 'Restarting pipeline...'; sSub.textContent = '';
+  await sleep(1500);
+}
+
+async function loop() { while (true) await cycle(); }
+loop();
+</script>
+</body>
+</html>
